@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s | LaptopMatch",
   },
   description:
-    "Sistem Pendukung Keputusan pemilihan laptop bagi mahasiswa pada kisaran harga Rp9.000.000–Rp11.000.000 menggunakan metode Analytical Hierarchy Process (AHP) dan Simple Additive Weighting (SAW). Kelompok 13, Sistem Informasi, UPN Veteran Jawa Timur.",
+    "Sistem Pendukung Keputusan pemilihan laptop bagi mahasiswa pada kisaran harga Rp9.000.000–Rp15.000.000 menggunakan metode Analytical Hierarchy Process (AHP) dan Simple Additive Weighting (SAW). Kelompok 13, Sistem Informasi, UPN Veteran Jawa Timur.",
 };
 
 export default function RootLayout({

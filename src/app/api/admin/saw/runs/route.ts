@@ -15,6 +15,8 @@ const createSawRunSchema = z.object({
   excludeCodes: z.array(z.string()).optional(),
   scenario: z
     .enum([
+      "primary_32_consistent",
+      "sensitivity_32_all",
       "primary_33_consistent",
       "sensitivity_33_all",
       "primary_7_consistent",
@@ -59,19 +61,34 @@ export async function POST(request: Request) {
     }
 
     const c6Metric = dsDetail.dataset.c6Metric ?? "battery_hours";
+    const priceMinIdr = dsDetail.dataset.priceMinIdr ?? 9_000_000;
+    const priceMaxIdr =
+      dsDetail.dataset.priceMaxIdr ??
+      (c6Metric === "battery_hours" ? 11_000_000 : 15_000_000);
+    const isFinal32Scope =
+      c6Metric === "battery_wh" &&
+      (priceMaxIdr > 11_000_000 ||
+        Boolean(dsDetail.dataset.datasetKey?.includes("32")) ||
+        dsDetail.alternatives.filter((a) => a.active).length === 32);
+
     const resolvedScenario =
       body.scenario ??
-      (c6Metric === "battery_wh"
+      (isFinal32Scope
         ? ahpDetail.run.mode === "all_eligible"
-          ? "sensitivity_33_all"
-          : "primary_33_consistent"
-        : ahpDetail.run.mode === "all_eligible"
-          ? "sensitivity_7_all"
-          : "primary_7_consistent");
+          ? "sensitivity_32_all"
+          : "primary_32_consistent"
+        : c6Metric === "battery_wh"
+          ? ahpDetail.run.mode === "all_eligible"
+            ? "sensitivity_33_all"
+            : "primary_33_consistent"
+          : ahpDetail.run.mode === "all_eligible"
+            ? "sensitivity_7_all"
+            : "primary_7_consistent");
 
     if (
       !ahpDetail.run.passesCr &&
-      (resolvedScenario === "primary_33_consistent" ||
+      (resolvedScenario === "primary_32_consistent" ||
+        resolvedScenario === "primary_33_consistent" ||
         resolvedScenario === "primary_7_consistent")
     ) {
       return apiError(
@@ -151,6 +168,8 @@ export async function POST(request: Request) {
       scenario: resolvedScenario,
       c6Metric,
       ahpMode: ahpDetail.run.mode,
+      priceMinIdr,
+      priceMaxIdr,
     });
 
     const weightSensitivity = runWeightSensitivitySuite({
@@ -182,6 +201,9 @@ export async function POST(request: Request) {
           alternativeCodes: selected.map((a) => a.code),
           observedAt: dsDetail.dataset.observedAt,
           datasetVersion: dsDetail.dataset.version,
+          datasetKey: dsDetail.dataset.datasetKey ?? null,
+          priceMinIdr,
+          priceMaxIdr,
           c6Metric: sawOutput.c6Metric,
           c6Unit: sawOutput.c6Metric === "battery_hours" ? "jam" : "Wh",
         },

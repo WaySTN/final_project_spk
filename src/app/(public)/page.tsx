@@ -30,7 +30,12 @@ export default async function HomePage() {
   const payload = publication?.publicPayload ?? null;
 
   const c6Metric = payload?.c6Metric ?? payload?.saw.c6Metric ?? "battery_wh";
-  const activeCriteria = getCriteriaForMetric(c6Metric);
+  const priceMinIdr = payload?.priceMinIdr ?? 9_000_000;
+  const priceMaxIdr =
+    payload?.priceMaxIdr ?? (c6Metric === "battery_hours" ? 11_000_000 : 15_000_000);
+  const priceRangeFull = `Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")}`;
+  const priceRangeShort = `Rp${Math.round(priceMinIdr / 1_000_000)}–${Math.round(priceMaxIdr / 1_000_000)} juta`;
+  const activeCriteria = getCriteriaForMetric(c6Metric, { priceMinIdr, priceMaxIdr });
   const brands = payload
     ? (payload.researchSummary.brands ??
         Array.from(new Set(payload.saw.items.map((i) => i.brand))).sort((a, b) =>
@@ -80,7 +85,7 @@ export default async function HomePage() {
                   /
                 </span>
                 <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#64748b]">
-                  Anggaran Rp9.000.000–Rp11.000.000
+                  Anggaran {priceRangeFull}
                 </span>
               </div>
 
@@ -174,12 +179,18 @@ export default async function HomePage() {
                         </div>
                       )}
 
-                      {payload.saw.topMargin !== null && payload.saw.topMargin < 0.01 && (
-                        <p className="rounded-md border border-amber-200/80 bg-amber-50/80 px-2.5 py-1.5 font-mono text-[11px] text-amber-900 tabular-nums">
+                      {payload.saw.topMargin !== null && (
+                        <p
+                          className={`rounded-md border px-2.5 py-1.5 font-mono text-[11px] tabular-nums ${
+                            payload.saw.topMargin < 0.01
+                              ? "border-amber-200/80 bg-amber-50/80 text-amber-900"
+                              : "border-[#c7d9ec] bg-[#eff4fa] text-[#1e3a5f]"
+                          }`}
+                        >
                           Δ Margin #1 vs #2: {formatDecimal(payload.saw.topMargin, 6)}
                           {payload.weightSensitivity
                             ? ` · ${payload.weightSensitivity.baselineWinnerCode} stabil ${payload.weightSensitivity.baselineWinnerWinsCount}/${payload.weightSensitivity.perturbedScenarioCount} skenario`
-                            : " (tipis — sensitif)"}
+                            : ""}
                         </p>
                       )}
                     </div>
@@ -329,8 +340,15 @@ export default async function HomePage() {
             <>
               <PublicationBanner payload={payload} />
 
-              {payload.saw.topMargin !== null && payload.saw.topMargin < 0.01 && (
-                <AlertBanner tone="neutral" title="Selisih peringkat #1 dan #2 relatif tipis">
+              {payload.saw.topMargin !== null && (
+                <AlertBanner
+                  tone="neutral"
+                  title={
+                    payload.saw.topMargin < 0.01
+                      ? "Selisih peringkat #1 dan #2 relatif tipis"
+                      : "Ringkasan Keunggulan Peringkat #1 & Stabilitas Sensitivitas"
+                  }
+                >
                   Skor <strong>{payload.saw.items[0]?.code}</strong> ({payload.saw.items[0]?.brand},{" "}
                   <span className="font-mono">
                     {formatDecimal(payload.saw.items[0]?.score ?? 0, 6)}
@@ -506,7 +524,8 @@ export default async function HomePage() {
                     <div>
                       <p className="editorial-kicker">Visualisasi Perbandingan</p>
                       <h3 className="mt-1 text-[15px] font-semibold text-[#1e293b]">
-                        Bobot Utama (17 Konsisten) vs Sensitivitas (33 Respons)
+                        Bobot Utama ({payload.researchSummary.consistentResponses} Konsisten) vs
+                        Sensitivitas ({payload.researchSummary.totalResponses} Respons)
                       </h3>
                     </div>
                     <span className="font-mono text-[11px] text-[#64748b]">
@@ -516,6 +535,8 @@ export default async function HomePage() {
                   <CriteriaWeightsChart
                     weightsByCode={payload.ahp.weightsByCode}
                     comparisonWeightsByCode={payload.sensitivity.allEligibleWeightsByCode}
+                    primaryLabel={`${payload.researchSummary.consistentResponses} Konsisten (Utama)`}
+                    comparisonLabel={`${payload.researchSummary.totalResponses} Eligible (Pembanding)`}
                   />
                 </div>
               </div>
@@ -560,7 +581,7 @@ export default async function HomePage() {
               {
                 step: "03",
                 title: "Audit Sumber Lintas Merek",
-                desc: "Setiap kandidat pada rentang Rp9–11 juta wajib menyertakan 4 tautan bukti: harga penawaran, spesifikasi SKU, PassMark CPU Mark, dan baterai resmi (kapasitas Wh sebagai proksi daya tahan).",
+                desc: `Setiap kandidat pada rentang ${priceRangeShort} wajib menyertakan 4 tautan bukti: harga penawaran, spesifikasi SKU, PassMark CPU Mark, dan baterai resmi (kapasitas Wh sebagai proksi daya tahan).`,
               },
               {
                 step: "04",
@@ -599,7 +620,7 @@ export default async function HomePage() {
                   ? c6Metric === "battery_wh"
                     ? `Snapshot aktif mencakup ${payload.researchSummary.alternativeCount} alternatif dari ${brandCount} merek (${brands.join(", ")}) hasil seleksi dari ${payload.researchSummary.candidateCount ?? payload.researchSummary.alternativeCount} kandidat pada audit ${formatDateJakarta(payload.observedAt)}. Kriteria C6 menggunakan kapasitas energi baterai (Wh) sebagai proksi daya tahan baterai dengan asumsi konsumsi daya setara — bukan jaminan durasi penggunaan aktual, bukan seluruh pasar Indonesia, dan bukan jaminan stok real-time.`
                     : `Snapshot historis ini mencakup ${payload.researchSummary.alternativeCount} alternatif pada audit ${formatDateJakarta(payload.observedAt)} dengan satuan baterai video lokal 1080p (jam). Hasil merefleksikan preferensi panel responden mahasiswa dan snapshot harga bertanggal.`
-                  : "Sistem mendukung snapshot audit lintas merek pada rentang Rp9.000.000–Rp11.000.000 berdasarkan preferensi panel mahasiswa (AHP) dan data spesifikasi bersumber (SAW)."}
+                  : "Sistem mendukung snapshot audit lintas merek pada rentang Rp9.000.000–Rp15.000.000 berdasarkan preferensi panel mahasiswa (AHP) dan data spesifikasi bersumber (SAW)."}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3 text-xs font-medium">

@@ -5,7 +5,7 @@ import type {
   CriterionDefinition,
 } from "./types";
 
-export const ALGORITHM_VERSION = "ahp-saw-v2.0.0";
+export const ALGORITHM_VERSION = "ahp-saw-v2.1.0";
 export const CRITERIA_COUNT = 6;
 export const AHP_RI_6 = 1.24;
 export const AHP_CR_THRESHOLD = 0.1;
@@ -14,11 +14,13 @@ export const AHP_EIGEN_TOLERANCE = 1e-12;
 export const AHP_EIGEN_MAX_ITERATIONS = 10_000;
 export const SAW_WEIGHT_SUM_TOLERANCE = 1e-10;
 export const SAW_TIE_TOLERANCE = 1e-12;
-export const RESEARCH_TARGET_CONSISTENT_COUNT = 12;
+export const RESEARCH_TARGET_CONSISTENT_COUNT = 8;
 export const PRICE_MIN_IDR = 9_000_000;
-export const PRICE_MAX_IDR = 11_000_000;
-export const RESEARCH_AUDIT_DATE = "2026-11-26";
+export const PRICE_MAX_IDR = 15_000_000;
+export const LEGACY_PRICE_MAX_IDR = 11_000_000;
+export const RESEARCH_AUDIT_DATE = "2026-11-28";
 export const LEGACY_AUDIT_DATE = "2026-11-25";
+export const DEFAULT_UAS_DATASET_KEY = "spk13-2026-11-28-9-15jt-32";
 
 export const DEFAULT_SENSITIVITY_DELTAS: readonly number[] = [
   -0.2, -0.1, -0.05, 0.05, 0.1, 0.2,
@@ -144,9 +146,9 @@ const COMMON_CRITERIA_C1_TO_C5: readonly CriterionDefinition[] = [
     unit: "Rupiah (IDR)",
     attribute: "cost",
     definition:
-      "Harga penawaran ritel laptop dalam rentang anggaran penelitian Rp9.000.000–Rp11.000.000 inklusif. Semakin rendah harga, semakin menguntungkan.",
+      "Harga penawaran ritel laptop dalam rentang anggaran penelitian Rp9.000.000–Rp15.000.000 inklusif. Semakin rendah harga, semakin menguntungkan.",
     measurementSource:
-      "Penawaran ritel terpilih pada snapshot audit 26 November 2026 (bukan harga real-time dan tidak termasuk ongkos kirim).",
+      "Penawaran ritel/katalog terpilih pada snapshot audit 28 November 2026 (bukan harga real-time dan tidak termasuk ongkos kirim).",
     notes:
       "Satu penawaran terdokumentasi dicatat per konfigurasi SKU; bukan klaim harga termurah seluruh pasar maupun jaminan stok.",
     referenceIds: ["ardhana-indriyanti-2025", "mukharir-wardoyo-2021", "ardiansyah-2025"],
@@ -161,7 +163,7 @@ const COMMON_CRITERIA_C1_TO_C5: readonly CriterionDefinition[] = [
     definition:
       "Skor benchmark sintetis PassMark CPU Mark untuk mengukur kemampuan komputasi model prosesor secara objektif. Semakin tinggi skor, semakin baik.",
     measurementSource:
-      "PassMark Software (cpubenchmark.net) skor model prosesor pada audit 26 November 2026 (bukan uji unit laptop).",
+      "PassMark Software (cpubenchmark.net) daftar skor model prosesor terindeks pada audit 28 November 2026 (bukan uji unit laptop).",
     notes: "Benchmark standar lintas prosesor Intel dan AMD.",
     referenceIds: ["ardhana-indriyanti-2025", "mukharir-wardoyo-2021"],
   },
@@ -175,7 +177,7 @@ const COMMON_CRITERIA_C1_TO_C5: readonly CriterionDefinition[] = [
     definition:
       "Kapasitas memori RAM terpasang bawaan pabrikan pada konfigurasi SKU yang ditawarkan. Semakin besar kapasitas RAM, semakin baik untuk multitasking dan pemrograman.",
     measurementSource:
-      "Spesifikasi resmi pabrikan / dokumentasi penjual sesuai konfigurasi SKU lintas merek.",
+      "Spesifikasi resmi pabrikan / dokumentasi penjual sesuai konfigurasi SKU lintas 8 merek.",
     notes: "Menggunakan RAM bawaan terpasang, bukan kapasitas maksimum upgrade.",
     referenceIds: ["ardhana-indriyanti-2025", "ardiansyah-2025"],
   },
@@ -189,9 +191,9 @@ const COMMON_CRITERIA_C1_TO_C5: readonly CriterionDefinition[] = [
     definition:
       "Kapasitas penyimpanan Solid State Drive (SSD) terpasang bawaan pada konfigurasi SKU. Semakin besar penyimpanan, semakin baik.",
     measurementSource:
-      "Spesifikasi resmi pabrikan / dokumentasi penjual sesuai konfigurasi SKU (1 TB dicatat sebagai 1.000 GB desimal pada A41).",
+      "Spesifikasi resmi pabrikan / dokumentasi penjual sesuai konfigurasi SKU (1 TB dicatat sebagai 1.000 GB desimal).",
     notes:
-      "Pada dataset revisi 33 alternatif kapasitas SSD bervariasi (256 GB, 512 GB, dan 1.000 GB).",
+      "Pada dataset final 32 alternatif kapasitas SSD bervariasi (256 GB, 512 GB, dan 1.000 GB).",
     referenceIds: ["ardhana-indriyanti-2025", "ardiansyah-2025"],
   },
   {
@@ -220,7 +222,7 @@ export const C6_BATTERY_WH_DEFINITION: CriterionDefinition = {
   definition:
     "Kapasitas energi baterai dalam satuan Watt-hour (Wh) sebagai indikator pendekatan (proksi) daya tahan baterai. Dengan asumsi konsumsi daya yang setara, kapasitas lebih besar berpotensi memberikan durasi penggunaan lebih panjang.",
   measurementSource:
-    "Spesifikasi resmi pabrikan / dokumentasi SKU lintas 8 merek (snapshot audit 26 November 2026).",
+    "Spesifikasi resmi pabrikan / dokumentasi SKU lintas 8 merek (snapshot audit 28 November 2026).",
   notes:
     "Kapasitas Wh bukan ukuran langsung durasi pemakaian aktual karena efisiensi prosesor, layar, dan beban kerja berbeda. Bobot C6 tetap berasal dari preferensi daya tahan baterai pada instrumen kuesioner awal.",
   referenceIds: ["ardhana-indriyanti-2025"],
@@ -257,14 +259,26 @@ export const CRITERIA_BY_CODE: Readonly<Record<CriterionCode, CriterionDefinitio
     {} as Record<CriterionCode, CriterionDefinition>,
   );
 
-/** Returns version-accurate criteria metadata (Wh for UAS 33-alt datasets, jam for historical 7-alt datasets). */
+/** Returns version-accurate criteria metadata (dynamic price range + Wh/jam C6). */
 export function getCriteriaForMetric(
   c6Metric: C6MetricType = "battery_wh",
+  priceRange?: { priceMinIdr?: number; priceMaxIdr?: number },
 ): readonly CriterionDefinition[] {
+  const minIdr = priceRange?.priceMinIdr ?? PRICE_MIN_IDR;
+  const maxIdr =
+    priceRange?.priceMaxIdr ??
+    (c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR);
+
+  const c1Dynamic: CriterionDefinition = {
+    ...COMMON_CRITERIA_C1_TO_C5[0]!,
+    definition: `Harga penawaran ritel laptop dalam rentang anggaran penelitian Rp${minIdr.toLocaleString("id-ID")}–Rp${maxIdr.toLocaleString("id-ID")} inklusif. Semakin rendah harga, semakin menguntungkan.`,
+  };
+
+  const c1ToC5 = [c1Dynamic, ...COMMON_CRITERIA_C1_TO_C5.slice(1)];
   if (c6Metric === "battery_hours") {
-    return [...COMMON_CRITERIA_C1_TO_C5, C6_BATTERY_HOURS_LEGACY_DEFINITION];
+    return [...c1ToC5, C6_BATTERY_HOURS_LEGACY_DEFINITION];
   }
-  return CRITERIA;
+  return [...c1ToC5, C6_BATTERY_WH_DEFINITION];
 }
 
 export function getC6UnitForMetric(c6Metric: C6MetricType): "Wh" | "jam" {

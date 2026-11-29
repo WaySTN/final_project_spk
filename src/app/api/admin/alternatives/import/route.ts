@@ -87,10 +87,13 @@ export async function POST(request: Request) {
     }
 
     const dataset = await repo.createAlternativeDataset({
+      datasetKey: preview.datasetKey,
       label: label || `Impor ${preview.filename} (${preview.observedAt})`,
       sourceFilename: preview.filename,
       sourceHash: preview.sha256,
       observedAt: preview.observedAt,
+      priceMinIdr: preview.priceMinIdr,
+      priceMaxIdr: preview.priceMaxIdr,
       c6Metric: preview.c6Metric,
       c6Unit: preview.c6Unit,
       c6Definition: preview.c6Definition,
@@ -100,6 +103,7 @@ export async function POST(request: Request) {
       notes: preview.warnings.join(" "),
       alternatives: preview.rows.map((r) => ({
         code: r.code,
+        legacyResearchCode: r.legacyResearchCode,
         brand: r.brand,
         model: r.model,
         sku: r.sku,
@@ -119,6 +123,7 @@ export async function POST(request: Request) {
         evidenceNotes: r.evidenceNotes,
         sourceDateRecorded: r.sourceDateRecorded,
         sourceStatusRecorded: r.sourceStatusRecorded,
+        sourceAuditNote: r.sourceAuditNote,
         selectionReason: r.selectionReason,
         sources: r.sources,
       })),

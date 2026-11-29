@@ -4,6 +4,9 @@ import path from "node:path";
 import {
   C6_BATTERY_HOURS_LEGACY_DEFINITION,
   C6_BATTERY_WH_DEFINITION,
+  LEGACY_PRICE_MAX_IDR,
+  PRICE_MAX_IDR,
+  PRICE_MIN_IDR,
   getC6UnitForMetric,
   type C6MetricType,
 } from "@/lib/decision";
@@ -106,7 +109,12 @@ export class LocalJsonRepository implements DataRepository {
     const ahpPrimaryRuns = store.ahpRuns
       .filter((r) => r.mode === "consistent_only")
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const latestAhpPrimary = ahpPrimaryRuns[0] ?? null;
+    const latestAhpPrimary =
+      (latestBatch
+        ? ahpPrimaryRuns.find((r) => r.batchId === latestBatch.id)
+        : null) ??
+      ahpPrimaryRuns[0] ??
+      null;
 
     const datasets = [...store.alternativeDatasets].sort((a, b) => b.version - a.version);
     const latestDataset = datasets[0] ?? null;
@@ -226,6 +234,9 @@ export class LocalJsonRepository implements DataRepository {
     return [...store.alternativeDatasets]
       .map((d) => ({
         ...d,
+        datasetKey: d.datasetKey ?? null,
+        priceMinIdr: d.priceMinIdr ?? PRICE_MIN_IDR,
+        priceMaxIdr: d.priceMaxIdr ?? LEGACY_PRICE_MAX_IDR,
         c6Metric: (d.c6Metric ?? "battery_hours") as C6MetricType,
         c6Unit: (d.c6Unit ?? getC6UnitForMetric(d.c6Metric ?? "battery_hours")) as "Wh" | "jam",
         c6Definition:
@@ -246,6 +257,9 @@ export class LocalJsonRepository implements DataRepository {
     const c6Metric: C6MetricType = rawDataset.c6Metric ?? "battery_hours";
     const dataset: AlternativeDatasetRecord = {
       ...rawDataset,
+      datasetKey: rawDataset.datasetKey ?? null,
+      priceMinIdr: rawDataset.priceMinIdr ?? PRICE_MIN_IDR,
+      priceMaxIdr: rawDataset.priceMaxIdr ?? LEGACY_PRICE_MAX_IDR,
       c6Metric,
       c6Unit: rawDataset.c6Unit ?? getC6UnitForMetric(c6Metric),
       c6Definition:
@@ -260,9 +274,11 @@ export class LocalJsonRepository implements DataRepository {
       .filter((a) => a.datasetId === datasetId)
       .map((a) => ({
         ...a,
+        legacyResearchCode: a.legacyResearchCode ?? "",
         batteryHours: a.batteryHours ?? null,
         sourceDateRecorded: a.sourceDateRecorded ?? "",
         sourceStatusRecorded: a.sourceStatusRecorded ?? "",
+        sourceAuditNote: a.sourceAuditNote ?? "",
         selectionReason: a.selectionReason ?? "",
       }))
       .sort((a, b) => compareAlternativeCodes(a.code, b.code));
@@ -287,16 +303,23 @@ export class LocalJsonRepository implements DataRepository {
       (c6Metric === "battery_wh"
         ? C6_BATTERY_WH_DEFINITION.definition
         : C6_BATTERY_HOURS_LEGACY_DEFINITION.definition);
+    const priceMinIdr = input.priceMinIdr ?? PRICE_MIN_IDR;
+    const priceMaxIdr =
+      input.priceMaxIdr ??
+      (c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR);
 
     const datasetId = crypto.randomUUID();
     const now = new Date().toISOString();
     const dataset: AlternativeDatasetRecord = {
       id: datasetId,
       version: nextVersion,
+      datasetKey: input.datasetKey ?? null,
       label: input.label || `Dataset Alternatif v${nextVersion}`,
       sourceFilename: input.sourceFilename,
       sourceHash: input.sourceHash,
       observedAt: input.observedAt,
+      priceMinIdr,
+      priceMaxIdr,
       c6Metric,
       c6Unit,
       c6Definition,
@@ -316,6 +339,7 @@ export class LocalJsonRepository implements DataRepository {
         id: altId,
         datasetId,
         code: alt.code,
+        legacyResearchCode: alt.legacyResearchCode ?? "",
         brand: alt.brand,
         model: alt.model,
         sku: alt.sku,
@@ -335,6 +359,7 @@ export class LocalJsonRepository implements DataRepository {
         evidenceNotes: alt.evidenceNotes,
         sourceDateRecorded: alt.sourceDateRecorded ?? "",
         sourceStatusRecorded: alt.sourceStatusRecorded ?? "",
+        sourceAuditNote: alt.sourceAuditNote ?? "",
         selectionReason: alt.selectionReason ?? "",
         createdAt: now,
         sources: alt.sources.map((s) => ({
@@ -366,10 +391,13 @@ export class LocalJsonRepository implements DataRepository {
     }
 
     return this.createAlternativeDataset({
+      datasetKey: null,
       label: label || `Draft salinan dari v${source.dataset.version}`,
       sourceFilename: source.dataset.sourceFilename,
       sourceHash: source.dataset.sourceHash,
       observedAt: source.dataset.observedAt,
+      priceMinIdr: source.dataset.priceMinIdr,
+      priceMaxIdr: source.dataset.priceMaxIdr,
       c6Metric: source.dataset.c6Metric,
       c6Unit: source.dataset.c6Unit,
       c6Definition: source.dataset.c6Definition,
@@ -379,6 +407,7 @@ export class LocalJsonRepository implements DataRepository {
       notes: `Digandakan dari dataset v${source.dataset.version} (${source.dataset.id}).`,
       alternatives: source.alternatives.map((a) => ({
         code: a.code,
+        legacyResearchCode: a.legacyResearchCode,
         brand: a.brand,
         model: a.model,
         sku: a.sku,
@@ -398,6 +427,7 @@ export class LocalJsonRepository implements DataRepository {
         evidenceNotes: a.evidenceNotes,
         sourceDateRecorded: a.sourceDateRecorded,
         sourceStatusRecorded: a.sourceStatusRecorded,
+        sourceAuditNote: a.sourceAuditNote,
         selectionReason: a.selectionReason,
         sources: a.sources.map((s) => ({
           sourceType: s.sourceType,
@@ -468,8 +498,10 @@ export class LocalJsonRepository implements DataRepository {
         evidenceStatus: input.evidenceStatus,
         batteryProtocol: input.batteryProtocol,
         evidenceNotes: input.evidenceNotes,
+        legacyResearchCode: input.legacyResearchCode ?? existing.legacyResearchCode ?? "",
         sourceDateRecorded: input.sourceDateRecorded ?? existing.sourceDateRecorded ?? "",
         sourceStatusRecorded: input.sourceStatusRecorded ?? existing.sourceStatusRecorded ?? "",
+        sourceAuditNote: input.sourceAuditNote ?? existing.sourceAuditNote ?? "",
         selectionReason: input.selectionReason ?? existing.selectionReason ?? "",
         sources: input.sources.map((s) => ({
           id: crypto.randomUUID(),
@@ -519,8 +551,10 @@ export class LocalJsonRepository implements DataRepository {
       evidenceStatus: input.evidenceStatus,
       batteryProtocol: input.batteryProtocol,
       evidenceNotes: input.evidenceNotes,
+      legacyResearchCode: input.legacyResearchCode ?? "",
       sourceDateRecorded: input.sourceDateRecorded ?? "",
       sourceStatusRecorded: input.sourceStatusRecorded ?? "",
+      sourceAuditNote: input.sourceAuditNote ?? "",
       selectionReason: input.selectionReason ?? "",
       createdAt: now,
       sources: input.sources.map((s) => ({

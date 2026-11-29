@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/primitives";
 import {
   ACADEMIC_REFERENCES,
-  CRITERIA,
   SAATY_SIMPLIFIED_SCALE,
+  getCriteriaForMetric,
 } from "@/lib/decision";
 import { formatDecimal, formatWeightPercent } from "@/lib/formatting";
 import { getRepository } from "@/lib/repositories";
@@ -21,13 +21,24 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminKriteriaPage() {
   const repo = await getRepository();
-  const ahpRuns = await repo.listAhpRuns();
-  const latestPrimary = ahpRuns.find((r) => r.mode === "consistent_only") ?? null;
+  const overview = await repo.getAdminOverview();
+  const latestPrimary = overview.latestAhpPrimary;
+  const latestDs = overview.latestDataset;
+  const activeCriteria = getCriteriaForMetric(latestDs?.c6Metric ?? "battery_wh", {
+    priceMinIdr: latestDs?.priceMinIdr,
+    priceMaxIdr: latestDs?.priceMaxIdr,
+  });
   const refMap = new Map(ACADEMIC_REFERENCES.map((r) => [r.id, r]));
 
   const maxWeight = latestPrimary
-    ? Math.max(...CRITERIA.map((c) => latestPrimary.weightsByCode[c.code] ?? 0), 0.01)
+    ? Math.max(...activeCriteria.map((c) => latestPrimary.weightsByCode[c.code] ?? 0), 0.01)
     : 1;
+  const totalResp = overview.totalResponses || 26;
+  const consistentResp = overview.consistentResponses || 8;
+  const inconsistentResp = overview.inconsistentResponses || 18;
+  const altCount = overview.activeAlternativesCount || 32;
+  const priceMin = latestDs?.priceMinIdr ?? 9_000_000;
+  const priceMax = latestDs?.priceMaxIdr ?? 15_000_000;
 
   return (
     <div className="space-y-6">
@@ -44,11 +55,12 @@ export default async function AdminKriteriaPage() {
 
       <AlertBanner tone="neutral" title="Aturan integritas kriteria & proksi baterai C6 (UAS)">
         Enam kriteria (C1–C6) memiliki atribut cost/benefit tetap agar selaras dengan instrumen
-        kuesioner 15 perbandingan berpasangan. Pada versi penelitian UAS (33 alternatif lintas 8
-        merek), kriteria C6 menggunakan <strong>kapasitas baterai (Wh)</strong> sebagai indikator
-        pendekatan daya tahan baterai dengan asumsi konsumsi daya setara — bukan jaminan jam
-        pemakaian aktual. Dataset historis v1 (7 alternatif Lenovo) tetap mempertahankan satuan
-        aslinya (jam video lokal 1080p PSREF).
+        kuesioner 15 perbandingan berpasangan. Pada versi penelitian aktif ({altCount} alternatif
+        lintas merek, rentang Rp{priceMin.toLocaleString("id-ID")}–Rp{priceMax.toLocaleString("id-ID")}),
+        kriteria C6 menggunakan <strong>kapasitas baterai (Wh)</strong> sebagai indikator pendekatan
+        daya tahan baterai dengan asumsi konsumsi daya setara — bukan jaminan jam pemakaian aktual.
+        Dataset historis v1 (7 alternatif Lenovo) tetap mempertahankan satuan aslinya (jam video
+        lokal 1080p PSREF).
       </AlertBanner>
 
       <Card>
@@ -63,7 +75,7 @@ export default async function AdminKriteriaPage() {
         <CardContent className="p-0">
           {/* Mobile stacked specification cards */}
           <div className="divide-y divide-[#e2e8f0] md:hidden">
-            {CRITERIA.map((c) => {
+            {activeCriteria.map((c) => {
               const weight = latestPrimary?.weightsByCode[c.code] ?? null;
               return (
                 <div key={c.code} className="space-y-3 p-4">
@@ -142,7 +154,7 @@ export default async function AdminKriteriaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e2e8f0]/80">
-                {CRITERIA.map((c) => {
+                {activeCriteria.map((c) => {
                   const weight = latestPrimary?.weightsByCode[c.code] ?? null;
                   return (
                     <tr key={c.code} className="align-top transition-colors hover:bg-[#f8fafc]/60">
@@ -248,9 +260,10 @@ export default async function AdminKriteriaPage() {
           </div>
           <p className="text-xs leading-relaxed text-[#64748b]">
             <strong className="text-[#1e293b]">Catatan metode pengumpulan data:</strong> Berdasarkan
-            hasil konsultasi kelompok dengan dosen pengampu SPK, 33 data kuesioner mahasiswa yang
-            telah terkumpul (17 konsisten CR ≤ 0,10; 16 tidak konsisten) digunakan langsung untuk
-            pembobotan AHP tanpa wawancara tambahan. Pengujian konsistensi menggunakan Random Index{" "}
+            hasil konsultasi kelompok dengan dosen pengampu SPK, {totalResp} data kuesioner
+            mahasiswa pada batch aktif ({consistentResp} konsisten CR ≤ 0,10; {inconsistentResp}{" "}
+            tidak konsisten) digunakan langsung untuk pembobotan AHP tanpa wawancara tambahan.
+            Pengujian konsistensi menggunakan Random Index{" "}
             <span className="font-mono">RI = 1,24</span> untuk{" "}
             <span className="font-mono">n = 6</span> kriteria.
           </p>

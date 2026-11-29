@@ -397,7 +397,7 @@ export function WeightSensitivityExplorer({
             </div>
           </div>
 
-          {suite.winnerChangeScenarios.length > 0 && (
+          {suite.winnerChangeScenarios.length > 0 ? (
             <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-xs text-[#475569]">
               <p className="font-semibold text-[#1e293b] mb-1.5 flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#1e3a5f]" aria-hidden="true" />
@@ -415,6 +415,42 @@ export function WeightSensitivityExplorer({
                     {sc.label} → <strong>{sc.winnerCode}</strong> ({formatDecimal(sc.maxScore, 4)})
                   </button>
                 ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-xs text-[#475569] space-y-2">
+              <p className="font-semibold text-[#1e293b] flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#1e3a5f]" aria-hidden="true" />
+                Stabilitas Penuh Peringkat #1 ({suite.baselineWinnerCode}) pada {suite.perturbedScenarioCount} Skenario Diuji
+              </p>
+              <p className="leading-relaxed">
+                Kestabilan ini hanya berlaku pada skenario perubahan satu bobot ±5%, ±10%, dan ±20%
+                yang diuji. Meskipun peringkat #1 tetap dipegang{" "}
+                <strong>{suite.baselineWinnerCode}</strong>, posisi alternatif di bawahnya tetap
+                mengalami pergeseran:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {suite.scenarios
+                  .filter(
+                    (s) =>
+                      s.criterion !== null &&
+                      s.results.some((r) => r.rank <= 5 && r.rankDelta !== 0),
+                  )
+                  .slice(0, 6)
+                  .map((sc) => {
+                    const rank2 = sc.results[1];
+                    return (
+                      <button
+                        key={sc.label}
+                        type="button"
+                        onClick={() => selectPreset(sc.label)}
+                        className="inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-white px-2 py-1 font-mono text-[11px] text-[#1e293b] hover:border-[#1e3a5f] hover:bg-[#eff4fa] cursor-pointer"
+                      >
+                        {sc.label} → #2 <strong>{rank2?.code ?? "-"}</strong> (
+                        {sc.results.filter((r) => r.rankDelta !== 0).length} geser)
+                      </button>
+                    );
+                  })}
               </div>
             </div>
           )}

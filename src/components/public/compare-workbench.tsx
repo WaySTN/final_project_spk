@@ -128,7 +128,7 @@ export function CompareWorkbench({
               aria-label="Cari laptop untuk dibandingkan"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kode (A33, A29), merek, model, atau CPU..."
+              placeholder="Cari kode (A30, A29), merek, model, atau CPU..."
               className="pl-9"
             />
           </div>

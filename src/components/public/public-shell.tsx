@@ -155,7 +155,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
               </div>
               <p className="max-w-sm text-xs leading-relaxed text-[#475569]">
                 Sistem Pendukung Keputusan Pemilihan Laptop bagi Mahasiswa pada Kisaran Harga
-                Rp9.000.000–Rp11.000.000 Menggunakan Metode Analytical Hierarchy Process (AHP)
+                Rp9.000.000–Rp15.000.000 Menggunakan Metode Analytical Hierarchy Process (AHP)
                 dan Simple Additive Weighting (SAW).
               </p>
             </div>

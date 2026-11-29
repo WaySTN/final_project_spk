@@ -87,6 +87,15 @@ export async function POST(request: Request) {
     if (!ds) {
       return apiError(404, "DATASET_NOT_FOUND", "Dataset alternatif tidak ditemukan.");
     }
+    const dsMin = ds.dataset.priceMinIdr ?? 9_000_000;
+    const dsMax = ds.dataset.priceMaxIdr ?? 15_000_000;
+    if (body.priceIdr < dsMin || body.priceIdr > dsMax) {
+      return apiError(
+        422,
+        "PRICE_OUT_OF_DATASET_RANGE",
+        `Harga Rp${body.priceIdr.toLocaleString("id-ID")} berada di luar rentang dataset ini (Rp${dsMin.toLocaleString("id-ID")}–Rp${dsMax.toLocaleString("id-ID")}).`,
+      );
+    }
     if (ds.dataset.c6Metric === "battery_wh" && (!body.batteryWh || body.batteryWh <= 0)) {
       return apiError(
         422,
@@ -173,6 +182,15 @@ export async function PATCH(request: Request) {
     const ds = await repo.getAlternativeDataset(parsed.payload.datasetId);
     if (!ds) {
       return apiError(404, "DATASET_NOT_FOUND", "Dataset alternatif tidak ditemukan.");
+    }
+    const dsMin = ds.dataset.priceMinIdr ?? 9_000_000;
+    const dsMax = ds.dataset.priceMaxIdr ?? 15_000_000;
+    if (parsed.payload.priceIdr < dsMin || parsed.payload.priceIdr > dsMax) {
+      return apiError(
+        422,
+        "PRICE_OUT_OF_DATASET_RANGE",
+        `Harga Rp${parsed.payload.priceIdr.toLocaleString("id-ID")} berada di luar rentang dataset ini (Rp${dsMin.toLocaleString("id-ID")}–Rp${dsMax.toLocaleString("id-ID")}).`,
+      );
     }
     if (
       ds.dataset.c6Metric === "battery_wh" &&

@@ -2,6 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   C6_BATTERY_HOURS_LEGACY_DEFINITION,
   C6_BATTERY_WH_DEFINITION,
+  LEGACY_PRICE_MAX_IDR,
+  PRICE_MAX_IDR,
+  PRICE_MIN_IDR,
   getC6UnitForMetric,
   weightsArrayToRecord,
   type AhpMatrix,
@@ -77,13 +80,24 @@ function mapDataset(row: Record<string, unknown>): AlternativeDatasetRecord {
     row.c6_metric === "battery_wh" ? "battery_wh" : "battery_hours";
   const c6Unit: "Wh" | "jam" =
     row.c6_unit === "Wh" || c6Metric === "battery_wh" ? "Wh" : "jam";
+  const priceMinIdr =
+    row.price_min_idr !== null && row.price_min_idr !== undefined
+      ? Number(row.price_min_idr)
+      : PRICE_MIN_IDR;
+  const priceMaxIdr =
+    row.price_max_idr !== null && row.price_max_idr !== undefined
+      ? Number(row.price_max_idr)
+      : LEGACY_PRICE_MAX_IDR;
   return {
     id: String(row.id),
     version: Number(row.version),
+    datasetKey: row.dataset_key ? String(row.dataset_key) : null,
     label: String(row.label ?? ""),
     sourceFilename: row.source_filename ? String(row.source_filename) : null,
     sourceHash: row.source_hash ? String(row.source_hash) : null,
     observedAt: String(row.observed_at),
+    priceMinIdr,
+    priceMaxIdr,
     c6Metric,
     c6Unit,
     c6Definition:
@@ -126,6 +140,7 @@ function mapAlternative(
     id: String(row.id),
     datasetId: String(row.dataset_id),
     code: String(row.code),
+    legacyResearchCode: String(row.legacy_research_code ?? ""),
     brand: String(row.brand),
     model: String(row.model),
     sku: String(row.sku),
@@ -151,6 +166,7 @@ function mapAlternative(
     evidenceNotes: String(row.evidence_notes ?? ""),
     sourceDateRecorded: String(row.source_date_recorded ?? ""),
     sourceStatusRecorded: String(row.source_status_recorded ?? ""),
+    sourceAuditNote: String(row.source_audit_note ?? ""),
     selectionReason: String(row.selection_reason ?? ""),
     createdAt: String(row.created_at),
     sources,
@@ -271,7 +287,14 @@ export class SupabaseRepository implements DataRepository {
     ]);
 
     const latestBatch = batches[0] ?? null;
-    const latestAhpPrimary = ahpRuns.find((r) => r.mode === "consistent_only") ?? null;
+    const latestAhpPrimary =
+      (latestBatch
+        ? ahpRuns.find(
+            (r) => r.batchId === latestBatch.id && r.mode === "consistent_only",
+          )
+        : null) ??
+      ahpRuns.find((r) => r.mode === "consistent_only") ??
+      null;
     const latestDataset = datasets[0] ?? null;
 
     let activeAlts: AlternativeRecord[] = [];
@@ -481,14 +504,22 @@ export class SupabaseRepository implements DataRepository {
         ? C6_BATTERY_WH_DEFINITION.definition
         : C6_BATTERY_HOURS_LEGACY_DEFINITION.definition);
 
+    const priceMinIdr = input.priceMinIdr ?? PRICE_MIN_IDR;
+    const priceMaxIdr =
+      input.priceMaxIdr ??
+      (c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR);
+
     const { data: dsRow, error: dsErr } = await this.client
       .from("alternative_datasets")
       .insert({
         version: nextVersion,
+        dataset_key: input.datasetKey ?? null,
         label: input.label || `Dataset Alternatif v${nextVersion}`,
         source_filename: input.sourceFilename,
         source_hash: input.sourceHash,
         observed_at: input.observedAt,
+        price_min_idr: priceMinIdr,
+        price_max_idr: priceMaxIdr,
         c6_metric: c6Metric,
         c6_unit: c6Unit,
         c6_definition: c6Definition,
@@ -515,6 +546,7 @@ export class SupabaseRepository implements DataRepository {
         .insert({
           dataset_id: datasetId,
           code: alt.code,
+          legacy_research_code: alt.legacyResearchCode ?? "",
           brand: alt.brand,
           model: alt.model,
           sku: alt.sku,
@@ -534,6 +566,7 @@ export class SupabaseRepository implements DataRepository {
           evidence_notes: alt.evidenceNotes,
           source_date_recorded: alt.sourceDateRecorded ?? "",
           source_status_recorded: alt.sourceStatusRecorded ?? "",
+          source_audit_note: alt.sourceAuditNote ?? "",
           selection_reason: alt.selectionReason ?? "",
         })
         .select("id")
@@ -573,10 +606,13 @@ export class SupabaseRepository implements DataRepository {
       throw new RepositoryError(404, "DATASET_NOT_FOUND", "Dataset sumber tidak ditemukan.");
     }
     return this.createAlternativeDataset({
+      datasetKey: null,
       label: label || `Draft salinan dari v${source.dataset.version}`,
       sourceFilename: source.dataset.sourceFilename,
       sourceHash: source.dataset.sourceHash,
       observedAt: source.dataset.observedAt,
+      priceMinIdr: source.dataset.priceMinIdr,
+      priceMaxIdr: source.dataset.priceMaxIdr,
       c6Metric: source.dataset.c6Metric,
       c6Unit: source.dataset.c6Unit,
       c6Definition: source.dataset.c6Definition,
@@ -586,6 +622,7 @@ export class SupabaseRepository implements DataRepository {
       notes: `Digandakan dari v${source.dataset.version}.`,
       alternatives: source.alternatives.map((a) => ({
         code: a.code,
+        legacyResearchCode: a.legacyResearchCode,
         brand: a.brand,
         model: a.model,
         sku: a.sku,
@@ -605,6 +642,7 @@ export class SupabaseRepository implements DataRepository {
         evidenceNotes: a.evidenceNotes,
         sourceDateRecorded: a.sourceDateRecorded,
         sourceStatusRecorded: a.sourceStatusRecorded,
+        sourceAuditNote: a.sourceAuditNote,
         selectionReason: a.selectionReason,
         sources: a.sources.map((s) => ({
           sourceType: s.sourceType,
@@ -634,6 +672,7 @@ export class SupabaseRepository implements DataRepository {
     const payload = {
       dataset_id: input.datasetId,
       code: input.code,
+      legacy_research_code: input.legacyResearchCode ?? "",
       brand: input.brand,
       model: input.model,
       sku: input.sku,
@@ -653,6 +692,7 @@ export class SupabaseRepository implements DataRepository {
       evidence_notes: input.evidenceNotes,
       source_date_recorded: input.sourceDateRecorded ?? "",
       source_status_recorded: input.sourceStatusRecorded ?? "",
+      source_audit_note: input.sourceAuditNote ?? "",
       selection_reason: input.selectionReason ?? "",
     };
 

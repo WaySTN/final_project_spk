@@ -201,6 +201,20 @@ export function parseSurveyTimestamp(raw: unknown): {
     return { rawTimestamp: text, submittedAt: new Date(utcMs).toISOString() };
   }
 
+  // Google Forms Indonesian CSV format: DD/MM/YYYY HH:mm:ss (Asia/Jakarta +07:00)
+  const dmyLocal = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+  if (dmyLocal) {
+    const utcMs = Date.UTC(
+      Number(dmyLocal[3]),
+      Number(dmyLocal[2]) - 1,
+      Number(dmyLocal[1]),
+      Number(dmyLocal[4]) - 7,
+      Number(dmyLocal[5]),
+      Number(dmyLocal[6] ?? 0),
+    );
+    return { rawTimestamp: text, submittedAt: new Date(utcMs).toISOString() };
+  }
+
   return { rawTimestamp: text, submittedAt: null };
 }
 
@@ -263,9 +277,11 @@ export const alternativeDraftBaseSchema = z.object({
   evidenceStatus: z.enum(["provisional_unconfirmed", "verified_by_researcher", "incomplete"]),
   batteryProtocol: z.string().trim().min(5).max(300),
   evidenceNotes: z.string().trim().max(1000).default(""),
-  sourceDateRecorded: z.string().trim().max(60).optional().default(""),
+  sourceDateRecorded: z.string().trim().max(80).optional().default(""),
   sourceStatusRecorded: z.string().trim().max(160).optional().default(""),
   selectionReason: z.string().trim().max(400).optional().default(""),
+  legacyResearchCode: z.string().trim().max(40).optional().default(""),
+  sourceAuditNote: z.string().trim().max(500).optional().default(""),
   sources: z
     .array(alternativeSourceSchema)
     .refine(

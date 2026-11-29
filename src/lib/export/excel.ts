@@ -57,7 +57,12 @@ export async function buildCalculationReportWorkbook(
 
   const c6Metric = sawRun.c6Metric ?? dataset.c6Metric ?? "battery_wh";
   const c6Unit = sawRun.c6Unit ?? dataset.c6Unit ?? (c6Metric === "battery_wh" ? "Wh" : "jam");
-  const activeCriteria = getCriteriaForMetric(c6Metric);
+  const priceMinIdr = dataset.priceMinIdr ?? sawRun.inputSnapshot.priceMinIdr ?? 9_000_000;
+  const priceMaxIdr =
+    dataset.priceMaxIdr ??
+    sawRun.inputSnapshot.priceMaxIdr ??
+    (c6Metric === "battery_hours" ? 11_000_000 : 15_000_000);
+  const activeCriteria = getCriteriaForMetric(c6Metric, { priceMinIdr, priceMaxIdr });
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "LaptopMatch SPK Kelompok 13";
@@ -112,7 +117,8 @@ export async function buildCalculationReportWorkbook(
     ["Definisi Kriteria C6", c6Metric === "battery_wh" ? "Kapasitas baterai (Wh, proksi daya tahan baterai)" : "Daya tahan baterai video lokal 1080p (jam, dataset historis)"],
     ["Status Publikasi", publicationStatus],
     ["Tanggal Observasi Data Laptop", dataset.observedAt],
-    ["Versi Dataset Alternatif", `v${dataset.version} (${dataset.status})`],
+    ["Versi Dataset Alternatif", `v${dataset.version}${dataset.datasetKey ? ` · ${dataset.datasetKey}` : ""} (${dataset.status})`],
+    ["Rentang Harga Penelitian", `Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")} inklusif`],
     ["Jumlah Merek pada Himpunan Aktif", `${includedBrands.length} (${includedBrands.join(", ")})`],
     ["Jumlah Responden Disertakan", ahpRun.includedIds.length],
     ["Jumlah Responden Dieksklusi", ahpRun.excludedIds.length],
@@ -132,7 +138,7 @@ export async function buildCalculationReportWorkbook(
         ? `${weightSensitivity.baselineWinnerCode} bertahan ${weightSensitivity.baselineWinnerWinsCount}/${weightSensitivity.perturbedScenarioCount} (${weightSensitivity.baselineWinnerStabilityPct.toFixed(2)}%)`
         : "-",
     ],
-    ["Catatan Integritas", "Laporan ini hanya memuat agregat penelitian dan data alternatif bersumber; data mentah individu responden tidak diekspor ke ringkasan publik."],
+    ["Catatan Integritas", "Berkas ini adalah ekspor dinamis aplikasi LaptopMatch (berbeda format dari workbook penelitian resmi 16 sheet). Hanya memuat agregat perhitungan dan data alternatif bersumber; data mentah individu responden tidak diekspor."],
   ];
   for (const [k, v] of summaryRows) {
     sSummary.addRow({
@@ -150,7 +156,7 @@ export async function buildCalculationReportWorkbook(
     { header: "Satuan", key: "unit", width: 22 },
     { header: "Bobot Utama (Presisi Penuh)", key: "wMain", width: 26 },
     { header: "Persentase (%)", key: "pct", width: 16 },
-    { header: "Bobot Pembanding 33 Responden", key: "wAll", width: 28 },
+    { header: "Bobot Pembanding Seluruh Responden", key: "wAll", width: 32 },
   ];
   styleHeaderRow(sWeights.getRow(1));
   for (const crit of activeCriteria) {
@@ -339,12 +345,14 @@ export async function buildCalculationReportWorkbook(
 
   // Sheet 8: Sensitivitas Skenario (Pembanding Responden / Himpunan)
   const sSens = wb.addWorksheet("Sensitivitas");
+  const consistentCount = ahpRun.includedIds.length;
+  const allEligibleCount = allEligibleAhp?.includedIds.length ?? consistentCount + ahpRun.excludedIds.length;
   sSens.columns = [
     { header: "Kode", key: "code", width: 10 },
     { header: "Model", key: "model", width: 40 },
-    { header: "Rank Utama (17 Konsisten)", key: "r1", width: 24 },
+    { header: `Rank Utama (${consistentCount} Konsisten)`, key: "r1", width: 26 },
     { header: "Skor Utama", key: "s1", width: 18 },
-    { header: "Rank Pembanding (33 Responden)", key: "r2", width: 28 },
+    { header: `Rank Pembanding (${allEligibleCount} Responden)`, key: "r2", width: 28 },
     { header: "Skor Pembanding", key: "s2", width: 18 },
     { header: "Rank Subset Alternatif (Opsional)", key: "r3", width: 28 },
     { header: "Skor Subset", key: "s3", width: 18 },
@@ -366,7 +374,7 @@ export async function buildCalculationReportWorkbook(
   sSens.addRow({
     code: "CATATAN",
     model:
-      "Skenario 33 responden hanya sebagai pembanding metodologis; uji sensitivitas perubahan satu bobot (37 skenario) tersimpan lengkap pada lembar Sensitivitas Bobot 37.",
+      `Skenario seluruh ${allEligibleCount} responden hanya sebagai pembanding metodologis; uji sensitivitas perubahan satu bobot (37 skenario) tersimpan lengkap pada lembar Sensitivitas Bobot 37.`,
   });
 
   const arrayBuffer = await wb.xlsx.writeBuffer();

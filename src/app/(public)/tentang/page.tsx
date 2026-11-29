@@ -16,7 +16,7 @@ export default function TentangPage() {
         </h1>
         <p className="text-base leading-relaxed text-[#475569]">
           Sistem Pendukung Keputusan Pemilihan Laptop bagi Mahasiswa pada Kisaran Harga
-          Rp9.000.000–Rp11.000.000 Menggunakan Metode Analytical Hierarchy Process (AHP) dan
+          Rp9.000.000–Rp15.000.000 Menggunakan Metode Analytical Hierarchy Process (AHP) dan
           Simple Additive Weighting (SAW).
         </p>
       </div>
@@ -62,8 +62,8 @@ export default function TentangPage() {
             <ul className="list-disc pl-4 space-y-2 text-xs sm:text-[13px] leading-relaxed text-[#475569]">
               <li>Membaca data kuesioner asli 15 pasangan perbandingan dan menguji CR tiap responden (CR ≤ 0,10).</li>
               <li>Mengagregasi matriks 6×6 via rata-rata geometrik (AIJ) dan menghitung bobot eigenvector power iteration.</li>
-              <li>Menormalisasi 6 kriteria SAW (cost/benefit) pada 33 alternatif lintas 8 merek (C6 kapasitas Wh sebagai proksi daya tahan baterai) serta menjalankan 37 skenario analisis sensitivitas bobot.</li>
-              <li>Menyediakan 4 tautan bukti sumber per kandidat, arsip 9 kandidat dikeluarkan, dan ekspor laporan audit Excel 8-sheet.</li>
+              <li>Menormalisasi 6 kriteria SAW (cost/benefit) pada 32 alternatif lintas 8 merek (A01–A32, rentang Rp9–15 juta, C6 kapasitas Wh sebagai proksi daya tahan baterai) serta menjalankan 37 skenario analisis sensitivitas bobot.</li>
+              <li>Menyediakan 4 tautan bukti sumber per kandidat, arsip 10 kandidat cadangan/dikeluarkan, pemeliharaan histori dataset lama secara terpisah, dan ekspor laporan audit Excel 8-sheet.</li>
             </ul>
           </div>
 

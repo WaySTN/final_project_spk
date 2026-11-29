@@ -29,10 +29,14 @@ import type { PublicLaptopRankingItem } from "@/lib/repositories/types";
 export function RecommendationExplorer({
   items,
   c6Metric = "battery_wh",
+  priceMinIdr = 9_000_000,
+  priceMaxIdr = 15_000_000,
   weightSensitivity = null,
 }: {
   items: PublicLaptopRankingItem[];
   c6Metric?: C6MetricType;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
   weightSensitivity?: WeightSensitivitySuiteResult | null;
 }) {
   const [query, setQuery] = useState("");
@@ -111,7 +115,7 @@ export function RecommendationExplorer({
                 id="rec-search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Mis. A33, TECNO, Ryzen, i5..."
+                placeholder="Mis. A30, Acer, Ryzen, Core..."
                 className="pl-9"
               />
             </div>
@@ -140,11 +144,26 @@ export function RecommendationExplorer({
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
             >
-              <option value="all">Semua (Rp9–11 juta)</option>
-              <option value="9500000">≤ Rp9.500.000</option>
-              <option value="9800000">≤ Rp9.800.000</option>
-              <option value="10000000">≤ Rp10.000.000</option>
-              <option value="10500000">≤ Rp10.500.000</option>
+              <option value="all">
+                Semua (Rp{Math.round(priceMinIdr / 1_000_000)}–
+                {Math.round(priceMaxIdr / 1_000_000)} juta)
+              </option>
+              {priceMaxIdr > 11_000_000 ? (
+                <>
+                  <option value="10000000">≤ Rp10.000.000</option>
+                  <option value="11000000">≤ Rp11.000.000</option>
+                  <option value="12000000">≤ Rp12.000.000</option>
+                  <option value="13000000">≤ Rp13.000.000</option>
+                  <option value="14000000">≤ Rp14.000.000</option>
+                </>
+              ) : (
+                <>
+                  <option value="9500000">≤ Rp9.500.000</option>
+                  <option value="9800000">≤ Rp9.800.000</option>
+                  <option value="10000000">≤ Rp10.000.000</option>
+                  <option value="10500000">≤ Rp10.500.000</option>
+                </>
+              )}
             </Select>
           </div>
 

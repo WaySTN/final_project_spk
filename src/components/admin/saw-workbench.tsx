@@ -63,10 +63,18 @@ export function SawWorkbench({
       initialAhpRuns[0]?.id ??
       "",
   );
+  function resolveDefaultScenario(ds?: AlternativeDatasetRecord): SawScenarioKey {
+    if (!ds) return "primary_32_consistent";
+    if (ds.c6Metric === "battery_hours") return "primary_7_consistent";
+    if ((ds.priceMaxIdr ?? 15_000_000) > 11_000_000 || ds.datasetKey?.includes("32")) {
+      return "primary_32_consistent";
+    }
+    return "primary_33_consistent";
+  }
+
   const [datasetId, setDatasetId] = useState<string>(initialDatasets[0]?.id ?? "");
-  const initialDsMetric: C6MetricType = initialDatasets[0]?.c6Metric ?? "battery_wh";
-  const [scenario, setScenario] = useState<SawScenarioKey>(
-    initialDsMetric === "battery_wh" ? "primary_33_consistent" : "primary_7_consistent",
+  const [scenario, setScenario] = useState<SawScenarioKey>(() =>
+    resolveDefaultScenario(initialDatasets[0]),
   );
   const [selectedRunId, setSelectedRunId] = useState<string>(
     initialSawRuns[0]?.id ?? "",
@@ -83,9 +91,7 @@ export function SawWorkbench({
     setDatasetId(newId);
     const ds = initialDatasets.find((d) => d.id === newId);
     if (ds) {
-      setScenario(
-        ds.c6Metric === "battery_wh" ? "primary_33_consistent" : "primary_7_consistent",
-      );
+      setScenario(resolveDefaultScenario(ds));
     }
   }
 
@@ -210,17 +216,23 @@ export function SawWorkbench({
                 value={scenario}
                 onChange={(e) => setScenario(e.target.value as SawScenarioKey)}
               >
+                <option value="primary_32_consistent">
+                  Utama UAS Final — 32 Alternatif Rp9–15 Jt (Konsisten · C6 Wh)
+                </option>
+                <option value="sensitivity_32_all">
+                  Pembanding UAS Final — 32 Alternatif (Seluruh Responden)
+                </option>
                 <option value="primary_33_consistent">
-                  Utama UAS — 33 Alternatif (17 Konsisten · C6 Wh)
+                  Arsip UAS — 33 Alternatif Rp9–11 Jt (Konsisten · C6 Wh)
                 </option>
                 <option value="sensitivity_33_all">
-                  Pembanding UAS — 33 Alternatif (33 Responden)
+                  Pembanding Arsip — 33 Alternatif (Seluruh Responden)
                 </option>
                 <option value="primary_7_consistent">
-                  Historis S1 — 7 Alternatif (17 Konsisten · C6 jam)
+                  Historis S1 — 7 Alternatif (Konsisten · C6 jam)
                 </option>
                 <option value="sensitivity_7_all">
-                  Historis S2 — 7 Alternatif (33 Responden)
+                  Historis S2 — 7 Alternatif (Seluruh Responden)
                 </option>
                 <option value="sensitivity_5_no_a6_a7">
                   Historis S3 — 5 Alternatif Tanpa A6 &amp; A7

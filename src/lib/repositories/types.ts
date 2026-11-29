@@ -57,10 +57,13 @@ export interface SurveyResponseRecord {
 export interface AlternativeDatasetRecord {
   id: string;
   version: number;
+  datasetKey?: string | null;
   label: string;
   sourceFilename: string | null;
   sourceHash: string | null;
   observedAt: string;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
   c6Metric: C6MetricType;
   c6Unit: "Wh" | "jam";
   c6Definition: string;
@@ -86,6 +89,7 @@ export interface AlternativeRecord {
   id: string;
   datasetId: string;
   code: string;
+  legacyResearchCode?: string;
   brand: string;
   model: string;
   sku: string;
@@ -105,6 +109,7 @@ export interface AlternativeRecord {
   evidenceNotes: string;
   sourceDateRecorded: string;
   sourceStatusRecorded: string;
+  sourceAuditNote?: string;
   selectionReason: string;
   createdAt: string;
   sources: AlternativeSourceRecord[];
@@ -168,6 +173,9 @@ export interface SawRunRecord {
     alternativeCodes: string[];
     observedAt: string;
     datasetVersion: number;
+    datasetKey?: string | null;
+    priceMinIdr?: number;
+    priceMaxIdr?: number;
     c6Metric?: C6MetricType;
     c6Unit?: "Wh" | "jam";
   };
@@ -206,6 +214,7 @@ export interface QualityReviewChecklist {
 
 export interface PublicLaptopRankingItem {
   code: string;
+  legacyResearchCode?: string;
   brand: string;
   model: string;
   sku: string;
@@ -224,6 +233,7 @@ export interface PublicLaptopRankingItem {
   evidenceNotes: string;
   sourceDateRecorded?: string;
   sourceStatusRecorded?: string;
+  sourceAuditNote?: string;
   sources: Array<{
     sourceType: AlternativeSourceType;
     url: string;
@@ -248,6 +258,10 @@ export interface PublicRecommendationPayload {
   caveats: string;
   scenario: SawScenarioKey;
   scenarioLabel: string;
+  datasetVersion?: number;
+  datasetKey?: string | null;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
   c6Metric?: C6MetricType;
   c6Unit?: "Wh" | "jam";
   researchSummary: {
@@ -260,6 +274,8 @@ export interface PublicRecommendationPayload {
     brands?: string[];
     candidateCount?: number;
     excludedCandidateCount?: number;
+    observedPriceMin?: number;
+    observedPriceMax?: number;
     useCaseBreakdown: Array<{ label: string; count: number; percentage: number }>;
   };
   ahp: {
@@ -346,10 +362,13 @@ export interface CreateResponseBatchInput {
 }
 
 export interface CreateAlternativeDatasetInput {
+  datasetKey?: string | null;
   label: string;
   sourceFilename: string | null;
   sourceHash: string | null;
   observedAt: string;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
   c6Metric?: C6MetricType;
   c6Unit?: "Wh" | "jam";
   c6Definition?: string;
@@ -363,12 +382,16 @@ export interface CreateAlternativeDatasetInput {
       | "rowNo"
       | "validationErrors"
       | "eligible"
+      | "legacyResearchCode"
       | "sourceDateRecorded"
       | "sourceStatusRecorded"
+      | "sourceAuditNote"
       | "selectionReason"
     > & {
+      legacyResearchCode?: string;
       sourceDateRecorded?: string;
       sourceStatusRecorded?: string;
+      sourceAuditNote?: string;
       selectionReason?: string;
     }
   >;
@@ -378,6 +401,7 @@ export interface UpsertAlternativeInput {
   id?: string;
   datasetId: string;
   code: string;
+  legacyResearchCode?: string;
   brand: string;
   model: string;
   sku: string;
@@ -397,6 +421,7 @@ export interface UpsertAlternativeInput {
   evidenceNotes: string;
   sourceDateRecorded?: string;
   sourceStatusRecorded?: string;
+  sourceAuditNote?: string;
   selectionReason?: string;
   sources: Array<{
     sourceType: AlternativeSourceType;

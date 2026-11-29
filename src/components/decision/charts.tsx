@@ -28,8 +28,8 @@ export interface WeightChartProps {
 export function CriteriaWeightsChart({
   weightsByCode,
   comparisonWeightsByCode,
-  primaryLabel = "17 Konsisten (Utama)",
-  comparisonLabel = "33 Eligible (Sensitivitas)",
+  primaryLabel = "Konsisten CR ≤ 0,10 (Utama)",
+  comparisonLabel = "Seluruh Eligible (Pembanding)",
 }: WeightChartProps) {
   const data = CRITERIA.map((c) => ({
     code: c.code,

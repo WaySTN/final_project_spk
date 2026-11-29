@@ -38,7 +38,7 @@ const CHECKLIST_ITEMS = [
   ],
   [
     "responseIndependenceConfirmed",
-    "Independensi & keaslian respons kuesioner tambahan (termasuk 10 baris CR ≈ 0) telah dikonfirmasi peneliti.",
+    "Independensi & keaslian respons kuesioner telah dikonfirmasi peneliti.",
   ],
   [
     "stockOrArchivalScopeRecorded",
@@ -59,6 +59,8 @@ function defaultCaveatsForRun(run: SawRunRecord | undefined): string {
     brandCount: run.c6Metric === "battery_wh" ? 8 : 1,
     observedAt: run.inputSnapshot.observedAt,
     c6Metric: run.c6Metric ?? "battery_wh",
+    priceMinIdr: run.inputSnapshot.priceMinIdr,
+    priceMaxIdr: run.inputSnapshot.priceMaxIdr,
   });
 }
 
@@ -70,6 +72,7 @@ export function RiwayatWorkbench({
   initialPublications: PublicationRecord[];
 }) {
   const defaultRun =
+    initialSawRuns.find((r) => r.scenario === "primary_32_consistent") ??
     initialSawRuns.find((r) => r.scenario === "primary_33_consistent") ??
     initialSawRuns.find((r) => r.scenario === "primary_7_consistent") ??
     initialSawRuns[0];

@@ -110,12 +110,12 @@ describe("SAW Mathematical Engine (synthetic unit tests)", () => {
     expect(out.warnings.length).toBeGreaterThan(0);
   });
 
-  it("accepts inclusive price endpoints (9,000,000 and 11,000,000) and rejects out-of-range prices", () => {
+  it("accepts inclusive price endpoints (9,000,000 and 15,000,000; or custom legacy max) and rejects out-of-range prices", () => {
     const valid = runSaw({
       weights: SYNTHETIC_WEIGHTS,
       alternatives: [
         makeAlt("A1", { C1: 9_000_000 }),
-        makeAlt("A2", { C1: 11_000_000 }),
+        makeAlt("A2", { C1: 15_000_000 }),
       ],
       scenario: "custom",
     });
@@ -132,8 +132,17 @@ describe("SAW Mathematical Engine (synthetic unit tests)", () => {
     expect(() =>
       runSaw({
         weights: SYNTHETIC_WEIGHTS,
+        alternatives: [makeAlt("A1", { C1: 15_000_001 })],
+        scenario: "custom",
+      }),
+    ).toThrow(SawComputationError);
+
+    expect(() =>
+      runSaw({
+        weights: SYNTHETIC_WEIGHTS,
         alternatives: [makeAlt("A1", { C1: 11_000_001 })],
         scenario: "custom",
+        priceMaxIdr: 11_000_000,
       }),
     ).toThrow(SawComputationError);
   });

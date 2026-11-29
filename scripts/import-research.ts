@@ -121,18 +121,23 @@ async function main() {
 
   const existingDatasets = await repo.listAlternativeDatasets();
   let dataset = existingDatasets.find(
-    (d) => d.sourceHash && d.sourceHash === laptopPreview.sha256,
+    (d) =>
+      (d.sourceHash && d.sourceHash === laptopPreview.sha256) ||
+      (laptopPreview.datasetKey && d.datasetKey === laptopPreview.datasetKey),
   );
   if (!dataset) {
     dataset = await repo.createAlternativeDataset({
+      datasetKey: laptopPreview.datasetKey,
       label:
         labelArg ||
         (laptopPreview.c6Metric === "battery_wh"
-          ? `Dataset UAS ${laptopPreview.summary.totalRows} Alternatif Lintas ${laptopPreview.summary.brandCount} Merek (${effectiveObservedAt})`
+          ? `Dataset UAS ${laptopPreview.summary.totalRows} Alternatif Lintas ${laptopPreview.summary.brandCount} Merek (Rp${Math.round(laptopPreview.priceMinIdr / 1_000_000)}–${Math.round(laptopPreview.priceMaxIdr / 1_000_000)} Jt · ${effectiveObservedAt})`
           : `Snapshot Audit ${effectiveObservedAt} (${laptopPreview.filename})`),
       sourceFilename: laptopPreview.filename,
       sourceHash: laptopPreview.sha256,
       observedAt: effectiveObservedAt,
+      priceMinIdr: laptopPreview.priceMinIdr,
+      priceMaxIdr: laptopPreview.priceMaxIdr,
       c6Metric: laptopPreview.c6Metric,
       c6Unit: laptopPreview.c6Unit,
       c6Definition: laptopPreview.c6Definition,
@@ -142,6 +147,7 @@ async function main() {
       notes: "Diimpor melalui CLI scripts/import-research.ts",
       alternatives: laptopPreview.rows.map((r) => ({
         code: r.code,
+        legacyResearchCode: r.legacyResearchCode,
         brand: r.brand,
         model: r.model,
         sku: r.sku,
@@ -161,6 +167,7 @@ async function main() {
         evidenceNotes: r.evidenceNotes,
         sourceDateRecorded: r.sourceDateRecorded,
         sourceStatusRecorded: r.sourceStatusRecorded,
+        sourceAuditNote: r.sourceAuditNote,
         selectionReason: r.selectionReason,
         sources: r.sources,
       })),
@@ -168,14 +175,16 @@ async function main() {
     console.log(`   Dataset alternatif v${dataset.version} tersimpan: ${dataset.id}`);
   } else {
     console.log(
-      `   Dataset alternatif dengan SHA-256 sama sudah ada (v${dataset.version}: ${dataset.id}); menggunakan dataset tersebut.`,
+      `   Dataset alternatif dengan SHA-256/key sama sudah ada (v${dataset.version}: ${dataset.id}); menggunakan dataset tersebut.`,
     );
   }
 
   const dsDetail = await repo.getAlternativeDataset(dataset.id);
   if (!dsDetail) throw new Error("Gagal membaca ulang dataset alternatif.");
 
-  console.log("4. Menghitung AHP (skenario utama 17 konsisten & pembanding 33 respons)...");
+  console.log(
+    `4. Menghitung AHP (skenario utama konsisten CR <= 0,10 & pembanding ${batchDetail.responses.length} respons)...`,
+  );
   const ahpInputs = batchDetail.responses.map((r) => ({
     id: r.id,
     code: r.code,
@@ -275,16 +284,36 @@ async function main() {
       })),
     });
   }
-  console.log(`   AHP 17 CR = ${savedAhp17.cr.toFixed(8)} | AHP 33 CR = ${savedAhp33.cr.toFixed(8)}`);
+  console.log(
+    `   AHP konsisten (${savedAhp17.includedIds.length}) CR = ${savedAhp17.cr.toFixed(8)} | AHP semua (${savedAhp33.includedIds.length}) CR = ${savedAhp33.cr.toFixed(8)}`,
+  );
 
   const isUasWh = dsDetail.dataset.c6Metric === "battery_wh";
-  const primaryScenario = isUasWh ? "primary_33_consistent" : "primary_7_consistent";
-  const allEligibleScenario = isUasWh ? "sensitivity_33_all" : "sensitivity_7_all";
+  const dsPriceMin = dsDetail.dataset.priceMinIdr ?? 9_000_000;
+  const dsPriceMax =
+    dsDetail.dataset.priceMaxIdr ?? (isUasWh ? 15_000_000 : 11_000_000);
+  const activeAlts = dsDetail.alternatives.filter((a) => a.active);
+  const isFinal32 =
+    isUasWh &&
+    (dsPriceMax > 11_000_000 ||
+      Boolean(dsDetail.dataset.datasetKey?.includes("32")) ||
+      activeAlts.length === 32);
+
+  const primaryScenario = isFinal32
+    ? "primary_32_consistent"
+    : isUasWh
+      ? "primary_33_consistent"
+      : "primary_7_consistent";
+  const allEligibleScenario = isFinal32
+    ? "sensitivity_32_all"
+    : isUasWh
+      ? "sensitivity_33_all"
+      : "sensitivity_7_all";
 
   console.log(
     isUasWh
-      ? "5. Menghitung SAW UAS (33 alternatif, C6 Wh) + 37 skenario analisis sensitivitas bobot..."
-      : "5. Menghitung SAW historis (S1 utama, S2 33 respons, S3 5 alternatif tanpa A6/A7)...",
+      ? `5. Menghitung SAW UAS (${activeAlts.length} alternatif, C6 Wh, Rp${Math.round(dsPriceMin / 1_000_000)}–${Math.round(dsPriceMax / 1_000_000)} jt) + 37 skenario analisis sensitivitas bobot...`
+      : "5. Menghitung SAW historis (S1 utama, S2 semua respons, S3 5 alternatif tanpa A6/A7)...",
   );
 
   const toMetric = (a: (typeof dsDetail.alternatives)[number]) => ({
@@ -302,13 +331,14 @@ async function main() {
     },
   });
 
-  const activeAlts = dsDetail.alternatives.filter((a) => a.active);
   const saw1Out = runSaw({
     weights: savedAhp17.weights,
     alternatives: activeAlts.map(toMetric),
     scenario: primaryScenario,
     c6Metric: dsDetail.dataset.c6Metric,
     ahpMode: "consistent_only",
+    priceMinIdr: dsPriceMin,
+    priceMaxIdr: dsPriceMax,
   });
   const saw2Out = runSaw({
     weights: savedAhp33.weights,
@@ -316,6 +346,8 @@ async function main() {
     scenario: allEligibleScenario,
     c6Metric: dsDetail.dataset.c6Metric,
     ahpMode: "all_eligible",
+    priceMinIdr: dsPriceMin,
+    priceMaxIdr: dsPriceMax,
   });
 
   const persistSaw = async (
@@ -352,6 +384,9 @@ async function main() {
           alternativeCodes: altsUsed.map((a) => a.code),
           observedAt: dataset.observedAt,
           datasetVersion: dataset.version,
+          datasetKey: dataset.datasetKey ?? null,
+          priceMinIdr: dsPriceMin,
+          priceMaxIdr: dsPriceMax,
           c6Metric: out.c6Metric,
           c6Unit: out.c6Metric === "battery_hours" ? "jam" : "Wh",
         },
@@ -418,6 +453,8 @@ async function main() {
       brandCount,
       observedAt: dataset.observedAt,
       c6Metric: dataset.c6Metric,
+      priceMinIdr: dsPriceMin,
+      priceMaxIdr: dsPriceMax,
     });
 
     const payload = buildSanitizedPublicPayload({

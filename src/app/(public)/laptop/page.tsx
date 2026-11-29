@@ -33,6 +33,11 @@ export default async function KatalogLaptopPage() {
           <CatalogExplorer
             items={payload.saw.items}
             c6Metric={payload.c6Metric ?? payload.saw.c6Metric ?? "battery_wh"}
+            priceMinIdr={payload.priceMinIdr ?? 9_000_000}
+            priceMaxIdr={
+              payload.priceMaxIdr ??
+              (payload.c6Metric === "battery_hours" ? 11_000_000 : 15_000_000)
+            }
           />
         </>
       )}

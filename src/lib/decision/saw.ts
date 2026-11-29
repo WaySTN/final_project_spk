@@ -48,6 +48,8 @@ export interface RunSawParams {
   c6Metric?: C6MetricType;
   ahpMode?: AhpMode;
   enforcePriceRange?: boolean;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
 }
 
 /**
@@ -63,9 +65,14 @@ export function runSaw(params: RunSawParams): SawRunOutput {
     c6Metric = "battery_wh",
     ahpMode,
     enforcePriceRange = true,
+    priceMinIdr = PRICE_MIN_IDR,
+    priceMaxIdr = PRICE_MAX_IDR,
   } = params;
 
-  const activeCriteria = getCriteriaForMetric(c6Metric);
+  const activeCriteria = getCriteriaForMetric(c6Metric, {
+    priceMinIdr,
+    priceMaxIdr,
+  });
   const c6Unit = getC6UnitForMetric(c6Metric);
 
   if (weights.length !== CRITERIA_COUNT) {
@@ -124,11 +131,11 @@ export function runSaw(params: RunSawParams): SawRunOutput {
 
     if (
       enforcePriceRange &&
-      (alt.criteria.C1 < PRICE_MIN_IDR || alt.criteria.C1 > PRICE_MAX_IDR)
+      (alt.criteria.C1 < priceMinIdr || alt.criteria.C1 > priceMaxIdr)
     ) {
       throw new SawComputationError(
         "PRICE_OUT_OF_RANGE",
-        `Harga alternatif ${alt.code} (${alt.criteria.C1}) berada di luar rentang penelitian Rp9.000.000–Rp11.000.000.`,
+        `Harga alternatif ${alt.code} (${alt.criteria.C1}) berada di luar rentang penelitian Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")}.`,
       );
     }
   }

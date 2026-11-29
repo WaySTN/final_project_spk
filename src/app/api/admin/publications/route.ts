@@ -102,7 +102,9 @@ export async function POST(request: Request) {
       const s2 = allRuns.find(
         (r) =>
           r.datasetId === sawDetail.run.datasetId &&
-          (r.scenario === "sensitivity_33_all" || r.scenario === "sensitivity_7_all"),
+          (r.scenario === "sensitivity_32_all" ||
+            r.scenario === "sensitivity_33_all" ||
+            r.scenario === "sensitivity_7_all"),
       );
       const s3 = allRuns.find(
         (r) => r.datasetId === sawDetail.run.datasetId && r.scenario === "sensitivity_5_no_a6_a7",
@@ -114,7 +116,11 @@ export async function POST(request: Request) {
     for (const sId of sensIds) {
       const d = await repo.getSawRunDetail(sId);
       if (!d) continue;
-      if (d.run.scenario === "sensitivity_33_all" || d.run.scenario === "sensitivity_7_all") {
+      if (
+        d.run.scenario === "sensitivity_32_all" ||
+        d.run.scenario === "sensitivity_33_all" ||
+        d.run.scenario === "sensitivity_7_all"
+      ) {
         sensitivityAllEligible = { ahpRun: d.ahpRun, sawResults: d.results };
       } else if (d.run.scenario === "sensitivity_5_no_a6_a7") {
         sensitivityWithoutA6A7 = { sawResults: d.results };
@@ -130,6 +136,8 @@ export async function POST(request: Request) {
             brandCount,
             observedAt: sawDetail.dataset.observedAt,
             c6Metric: sawDetail.run.c6Metric ?? sawDetail.dataset.c6Metric,
+            priceMinIdr: sawDetail.dataset.priceMinIdr,
+            priceMaxIdr: sawDetail.dataset.priceMaxIdr,
           });
 
     const publishedAt = new Date().toISOString();

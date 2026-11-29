@@ -254,7 +254,7 @@ export function RespondenWorkbench({
                   id="batch-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Mis. Ekspor final 33 respons"
+                  placeholder="Mis. Ekspor final 26 respons CSV"
                 />
               </div>
             </div>

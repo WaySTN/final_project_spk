@@ -8,11 +8,9 @@ export default async function AdminSensitivitasPage() {
   const repo = await getRepository();
   const sawRuns = await repo.listSawRuns();
   const preferredRun =
-    sawRuns.find(
-      (r) =>
-        r.scenario === "primary_33_consistent" ||
-        r.scenario === "primary_7_consistent",
-    ) ??
+    sawRuns.find((r) => r.scenario === "primary_32_consistent") ??
+    sawRuns.find((r) => r.scenario === "primary_33_consistent") ??
+    sawRuns.find((r) => r.scenario === "primary_7_consistent") ??
     sawRuns[0] ??
     null;
 

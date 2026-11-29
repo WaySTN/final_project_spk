@@ -2,6 +2,7 @@ import type ExcelJS from "exceljs";
 import Papa from "papaparse";
 import { loadExcelWorkbook } from "./xlsx-loader";
 import {
+  LEGACY_PRICE_MAX_IDR,
   PRICE_MAX_IDR,
   PRICE_MIN_IDR,
   RESEARCH_AUDIT_DATE,
@@ -17,6 +18,9 @@ import {
 export const LAPTOP_EXPECTED_SHEET = "Data Audit";
 export const LAPTOP_UAS_CANDIDATE_SHEET = "Kandidat";
 export const LAPTOP_UAS_SOURCE_SHEET = "Sumber";
+export const LAPTOP_UAS_FINAL_DATA_SHEET = "Data_Alternatif";
+export const LAPTOP_UAS_FINAL_SOURCE_SHEET = "Lampiran_Sumber";
+export const LAPTOP_UAS_FINAL_CODE_MAP_SHEET = "Pemetaan_Kode";
 
 export type AlternativeSourceType = "price" | "spec" | "benchmark" | "battery";
 export type EvidenceLevel = "sku" | "series" | "listing";
@@ -42,6 +46,7 @@ export interface ParsedAlternativeSource {
 
 export interface ExcludedCandidateRecord {
   code: string;
+  legacyResearchCode?: string;
   brand: string;
   model: string;
   cpuName: string;
@@ -62,6 +67,7 @@ export interface ExcludedCandidateRecord {
 export interface ParsedLaptopAlternative {
   rowNo: number;
   code: string;
+  legacyResearchCode: string;
   brand: string;
   model: string;
   sku: string;
@@ -81,6 +87,7 @@ export interface ParsedLaptopAlternative {
   evidenceNotes: string;
   sourceDateRecorded: string;
   sourceStatusRecorded: string;
+  sourceAuditNote: string;
   selectionReason: string;
   sources: ParsedAlternativeSource[];
   validationErrors: string[];
@@ -92,7 +99,10 @@ export interface LaptopImportPreview {
   filename: string;
   sheetName: string;
   sha256: string;
+  datasetKey: string | null;
   observedAt: string;
+  priceMinIdr: number;
+  priceMaxIdr: number;
   c6Metric: C6MetricType;
   c6Unit: "Wh" | "jam";
   c6Definition: string;
@@ -229,8 +239,9 @@ function inferEvidenceLevel(
 
 function normalizeRecordedDateToIso(recorded: string, fallback: string): string {
   const trimmed = recorded.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  const isoMatch = /(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+  if (isoMatch) return isoMatch[1]!;
+  const dmy = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(trimmed);
   if (dmy) {
     return `${dmy[3]}-${dmy[2]!.padStart(2, "0")}-${dmy[1]!.padStart(2, "0")}`;
   }
@@ -240,6 +251,7 @@ function normalizeRecordedDateToIso(recorded: string, fallback: string): string 
 interface RawLaptopCandidateInput {
   rowNo: number;
   code: string;
+  legacyResearchCode?: string;
   explicitBrand?: string;
   model: string;
   cpuName: string;
@@ -253,6 +265,7 @@ interface RawLaptopCandidateInput {
   seller: string;
   sourceDateRecorded: string;
   sourceStatusRecorded: string;
+  sourceAuditNote?: string;
   evidenceNotes: string;
   selectionReason: string;
   urlPrice: string;
@@ -265,7 +278,10 @@ function validateAndNormalizeCandidates(params: {
   filename: string;
   sheetName: string;
   sha256: string;
+  datasetKey?: string | null;
   observedAt: string;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
   c6Metric: C6MetricType;
   candidates: RawLaptopCandidateInput[];
   excludedCandidates: ExcludedCandidateRecord[];
@@ -274,7 +290,10 @@ function validateAndNormalizeCandidates(params: {
     filename,
     sheetName,
     sha256,
+    datasetKey = null,
     observedAt,
+    priceMinIdr = PRICE_MIN_IDR,
+    priceMaxIdr = PRICE_MAX_IDR,
     c6Metric,
     candidates,
     excludedCandidates,
@@ -314,9 +333,9 @@ function validateAndNormalizeCandidates(params: {
 
     if (!Number.isFinite(item.priceIdr) || !Number.isInteger(item.priceIdr)) {
       validationErrors.push("Harga harus berupa bilangan bulat Rupiah.");
-    } else if (item.priceIdr < PRICE_MIN_IDR || item.priceIdr > PRICE_MAX_IDR) {
+    } else if (item.priceIdr < priceMinIdr || item.priceIdr > priceMaxIdr) {
       validationErrors.push(
-        `Harga Rp${item.priceIdr.toLocaleString("id-ID")} di luar rentang Rp9.000.000–Rp11.000.000.`,
+        `Harga Rp${item.priceIdr.toLocaleString("id-ID")} di luar rentang Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")}.`,
       );
     }
 
@@ -394,6 +413,7 @@ function validateAndNormalizeCandidates(params: {
     parsedRows.push({
       rowNo: item.rowNo,
       code,
+      legacyResearchCode: (item.legacyResearchCode ?? "").trim().toUpperCase(),
       brand,
       model: fullModel,
       sku,
@@ -421,6 +441,7 @@ function validateAndNormalizeCandidates(params: {
       evidenceNotes: item.evidenceNotes.trim(),
       sourceDateRecorded: item.sourceDateRecorded.trim(),
       sourceStatusRecorded: item.sourceStatusRecorded.trim(),
+      sourceAuditNote: (item.sourceAuditNote ?? "").trim(),
       selectionReason: item.selectionReason.trim(),
       sources,
       validationErrors,
@@ -460,7 +481,10 @@ function validateAndNormalizeCandidates(params: {
     filename,
     sheetName,
     sha256,
+    datasetKey,
     observedAt,
+    priceMinIdr,
+    priceMaxIdr,
     c6Metric,
     c6Unit,
     c6Definition,
@@ -503,7 +527,10 @@ function parseJsonLaptopDataset(
       filename,
       sheetName: "JSON",
       sha256,
+      datasetKey: null,
       observedAt: fallbackObservedAt,
+      priceMinIdr: PRICE_MIN_IDR,
+      priceMaxIdr: PRICE_MAX_IDR,
       c6Metric: "battery_wh",
       c6Unit: "Wh",
       c6Definition: WH_BATTERY_PROTOCOL,
@@ -526,6 +553,19 @@ function parseJsonLaptopDataset(
   }
 
   const doc = rawJson as Record<string, unknown>;
+  const datasetKey =
+    typeof doc.dataset_version === "string" && doc.dataset_version.trim()
+      ? doc.dataset_version.trim()
+      : null;
+  const scopeObj =
+    doc.scope && typeof doc.scope === "object"
+      ? (doc.scope as Record<string, unknown>)
+      : null;
+  const priceMinIdr = parseOptionalNumber(scopeObj?.price_min) ?? PRICE_MIN_IDR;
+  const priceMaxIdr =
+    parseOptionalNumber(scopeObj?.price_max) ??
+    (datasetKey?.includes("9-15") ? PRICE_MAX_IDR : LEGACY_PRICE_MAX_IDR);
+
   const rawAlternatives = Array.isArray(doc.alternatives) ? doc.alternatives : null;
   if (!rawAlternatives || rawAlternatives.length === 0) {
     return {
@@ -533,7 +573,10 @@ function parseJsonLaptopDataset(
       filename,
       sheetName: "JSON",
       sha256,
+      datasetKey,
       observedAt: fallbackObservedAt,
+      priceMinIdr,
+      priceMaxIdr,
       c6Metric: "battery_wh",
       c6Unit: "Wh",
       c6Definition: WH_BATTERY_PROTOCOL,
@@ -559,7 +602,10 @@ function parseJsonLaptopDataset(
       filename,
       sheetName: "JSON",
       sha256,
+      datasetKey,
       observedAt: fallbackObservedAt,
+      priceMinIdr,
+      priceMaxIdr,
       c6Metric: "battery_wh",
       c6Unit: "Wh",
       c6Definition: WH_BATTERY_PROTOCOL,
@@ -580,8 +626,8 @@ function parseJsonLaptopDataset(
   }
 
   const observedAt =
-    typeof doc.data_snapshot === "string" && /^\d{4}-\d{2}-\d{2}$/.test(doc.data_snapshot)
-      ? doc.data_snapshot
+    typeof doc.data_snapshot === "string"
+      ? normalizeRecordedDateToIso(doc.data_snapshot, fallbackObservedAt)
       : fallbackObservedAt;
 
   const criteriaArr = Array.isArray(doc.criteria) ? doc.criteria : [];
@@ -600,6 +646,7 @@ function parseJsonLaptopDataset(
     return {
       rowNo: idx + 1,
       code: String(row.code ?? ""),
+      legacyResearchCode: String(row.legacy_research_code ?? ""),
       explicitBrand: String(row.brand ?? ""),
       model: String(row.model_configuration ?? row.model ?? ""),
       cpuName: String(row.cpu_name ?? ""),
@@ -613,6 +660,7 @@ function parseJsonLaptopDataset(
       seller: String(row.seller ?? ""),
       sourceDateRecorded: String(row.source_date_as_recorded ?? ""),
       sourceStatusRecorded: String(row.source_status_as_recorded ?? ""),
+      sourceAuditNote: String(row.source_audit_note ?? ""),
       evidenceNotes: String(row.evidence_notes ?? row.source_audit_note ?? ""),
       selectionReason: String(row.selection_reason ?? ""),
       urlPrice: String(src.price ?? ""),
@@ -658,7 +706,8 @@ function parseJsonLaptopDataset(
     }
 
     return {
-      code: String(row.code ?? "").trim().toUpperCase(),
+      code: String(row.code ?? row.legacy_research_code ?? "").trim().toUpperCase(),
+      legacyResearchCode: String(row.legacy_research_code ?? "").trim().toUpperCase() || undefined,
       brand,
       model: fullModel,
       cpuName: String(row.cpu_name ?? "").trim(),
@@ -681,7 +730,10 @@ function parseJsonLaptopDataset(
     filename,
     sheetName: "JSON (alternatives)",
     sha256,
+    datasetKey,
     observedAt,
+    priceMinIdr,
+    priceMaxIdr,
     c6Metric,
     candidates,
     excludedCandidates,
@@ -827,7 +879,195 @@ function parseIntegratedUasWorkbook(
     filename,
     sheetName: `${LAPTOP_UAS_CANDIDATE_SHEET} + ${LAPTOP_UAS_SOURCE_SHEET}`,
     sha256,
+    datasetKey: null,
     observedAt,
+    priceMinIdr: PRICE_MIN_IDR,
+    priceMaxIdr: LEGACY_PRICE_MAX_IDR,
+    c6Metric: "battery_wh",
+    candidates,
+    excludedCandidates,
+  });
+}
+
+/**
+ * Parses the final 16-sheet UAS workbook (`Data_Alternatif` + `Lampiran_Sumber` + `Pemetaan_Kode`,
+ * plus archived non-selected candidates from `Kandidat` + `Sumber`), Rp9.000.000–Rp15.000.000.
+ */
+function parseFinal32UasWorkbook(
+  filename: string,
+  workbook: ExcelJS.Workbook,
+  sha256: string,
+  observedAt: string,
+): LaptopImportPreview {
+  const dataSheet = workbook.getWorksheet(LAPTOP_UAS_FINAL_DATA_SHEET)!;
+  const lampiranSheet = workbook.getWorksheet(LAPTOP_UAS_FINAL_SOURCE_SHEET)!;
+  const mapSheet = workbook.getWorksheet(LAPTOP_UAS_FINAL_CODE_MAP_SHEET);
+  const kandSheet = workbook.getWorksheet(LAPTOP_UAS_CANDIDATE_SHEET);
+  const srcSheet = workbook.getWorksheet(LAPTOP_UAS_SOURCE_SHEET);
+
+  const legacyCodeByReportCode = new Map<string, string>();
+  if (mapSheet) {
+    for (let r = 2; r <= mapSheet.rowCount; r++) {
+      const row = mapSheet.getRow(r);
+      const reportCode = cellToString(row.getCell(1).value).toUpperCase();
+      const legacyCode = cellToString(row.getCell(2).value).toUpperCase();
+      if (/^A\d{1,3}$/.test(reportCode) && /^A\d{1,3}$/.test(legacyCode)) {
+        legacyCodeByReportCode.set(reportCode, legacyCode);
+      }
+    }
+  }
+
+  const lampiranByCode = new Map<
+    string,
+    {
+      seller: string;
+      price: string;
+      spec: string;
+      battery: string;
+      benchmark: string;
+      dateRecorded: string;
+      evidenceNotes: string;
+      auditNote: string;
+    }
+  >();
+
+  for (let r = 2; r <= lampiranSheet.rowCount; r++) {
+    const row = lampiranSheet.getRow(r);
+    const code = cellToString(row.getCell(1).value).toUpperCase();
+    if (!/^A\d{1,3}$/.test(code)) continue;
+    lampiranByCode.set(code, {
+      seller: cellToString(row.getCell(4).value),
+      price: cellToString(row.getCell(5).value),
+      spec: cellToString(row.getCell(6).value),
+      battery: cellToString(row.getCell(7).value),
+      benchmark: cellToString(row.getCell(8).value),
+      dateRecorded: cellToString(row.getCell(9).value),
+      evidenceNotes: cellToString(row.getCell(10).value),
+      auditNote: cellToString(row.getCell(11).value),
+    });
+  }
+
+  const candidates: RawLaptopCandidateInput[] = [];
+  for (let r = 2; r <= dataSheet.rowCount; r++) {
+    const row = dataSheet.getRow(r);
+    const code = cellToString(row.getCell(1).value).toUpperCase();
+    if (!/^A\d{1,3}$/.test(code)) continue;
+    const brand = cellToString(row.getCell(2).value);
+    const modelConf = cellToString(row.getCell(3).value);
+    const cpuName = cellToString(row.getCell(4).value);
+    const priceIdr = parseNumericCell(cellToString(row.getCell(5).value));
+    const cpuMark = parseNumericCell(cellToString(row.getCell(6).value));
+    const ramGb = parseNumericCell(cellToString(row.getCell(7).value));
+    const ssdGb = parseNumericCell(cellToString(row.getCell(8).value));
+    const weightKg = parseNumericCell(cellToString(row.getCell(9).value));
+    const batteryWh = parseOptionalNumber(cellToString(row.getCell(10).value));
+
+    const src = lampiranByCode.get(code);
+    candidates.push({
+      rowNo: candidates.length + 1,
+      code,
+      legacyResearchCode: legacyCodeByReportCode.get(code) ?? "",
+      explicitBrand: brand,
+      model: modelConf,
+      cpuName,
+      priceIdr,
+      cpuMark,
+      ramGb,
+      ssdGb,
+      weightKg,
+      batteryHours: null,
+      batteryWh,
+      seller: src?.seller ?? "",
+      sourceDateRecorded: src?.dateRecorded ?? "",
+      sourceStatusRecorded: "",
+      sourceAuditNote: src?.auditNote ?? "",
+      evidenceNotes: src?.evidenceNotes ?? "",
+      selectionReason: "",
+      urlPrice: src?.price ?? "",
+      urlSpec: src?.spec ?? "",
+      urlBattery: src?.battery ?? "",
+      urlBenchmark: src?.benchmark ?? "",
+    });
+  }
+
+  // Archive non-selected candidates from Kandidat + Sumber (never included in SAW!)
+  const excludedCandidates: ExcludedCandidateRecord[] = [];
+  if (kandSheet && srcSheet) {
+    const rawSourceByLegacy = new Map<
+      string,
+      { price: string; spec: string; battery: string; benchmark: string; auditNote: string }
+    >();
+    for (let r = 2; r <= srcSheet.rowCount; r++) {
+      const row = srcSheet.getRow(r);
+      const c = cellToString(row.getCell(1).value).toUpperCase();
+      if (!c) continue;
+      rawSourceByLegacy.set(c, {
+        price: cellToString(row.getCell(4).value),
+        spec: cellToString(row.getCell(5).value),
+        battery: cellToString(row.getCell(6).value),
+        benchmark: cellToString(row.getCell(7).value),
+        auditNote: cellToString(row.getCell(9).value),
+      });
+    }
+
+    const includedLegacyCodes = new Set(legacyCodeByReportCode.values());
+    for (let r = 2; r <= kandSheet.rowCount; r++) {
+      const row = kandSheet.getRow(r);
+      const code = cellToString(row.getCell(1).value).toUpperCase();
+      if (!/^A\d{1,3}$/.test(code)) continue;
+      if (includedLegacyCodes.has(code)) continue;
+      const brand = cellToString(row.getCell(2).value);
+      const modelConf = cellToString(row.getCell(3).value);
+      const { fullModel } = inferBrandAndSku(modelConf, brand);
+      const rowDate = normalizeRecordedDateToIso(cellToString(row.getCell(12).value), observedAt);
+      const s = rawSourceByLegacy.get(code);
+      const exSources: ParsedAlternativeSource[] = [];
+      for (const [st, u] of [
+        ["price", s?.price ?? ""],
+        ["spec", s?.spec ?? ""],
+        ["battery", s?.battery ?? ""],
+        ["benchmark", s?.benchmark ?? ""],
+      ] as const) {
+        if (isSafeHttpUrl(u)) {
+          exSources.push({
+            sourceType: st,
+            url: u.trim(),
+            observedAt: rowDate,
+            evidenceLevel: inferEvidenceLevel(st, u.trim()),
+            notes: "",
+          });
+        }
+      }
+      excludedCandidates.push({
+        code,
+        legacyResearchCode: code,
+        brand,
+        model: fullModel,
+        cpuName: cellToString(row.getCell(4).value),
+        priceIdr: parseOptionalNumber(cellToString(row.getCell(5).value)),
+        cpuMark: parseOptionalNumber(cellToString(row.getCell(6).value)),
+        ramGb: parseOptionalNumber(cellToString(row.getCell(7).value)),
+        ssdGb: parseOptionalNumber(cellToString(row.getCell(8).value)),
+        weightKg: parseOptionalNumber(cellToString(row.getCell(9).value)),
+        batteryWh: parseOptionalNumber(cellToString(row.getCell(10).value)),
+        seller: cellToString(row.getCell(11).value),
+        sourceDateRecorded: cellToString(row.getCell(12).value),
+        sourceStatusRecorded: cellToString(row.getCell(13).value),
+        evidenceNotes: cellToString(row.getCell(14).value) || s?.auditNote || "",
+        selectionReason: cellToString(row.getCell(16).value),
+        sources: exSources,
+      });
+    }
+  }
+
+  return validateAndNormalizeCandidates({
+    filename,
+    sheetName: `${LAPTOP_UAS_FINAL_DATA_SHEET} + ${LAPTOP_UAS_FINAL_SOURCE_SHEET}`,
+    sha256,
+    datasetKey: "spk13-2026-11-28-9-15jt-32",
+    observedAt,
+    priceMinIdr: PRICE_MIN_IDR,
+    priceMaxIdr: PRICE_MAX_IDR,
     c6Metric: "battery_wh",
     candidates,
     excludedCandidates,
@@ -931,7 +1171,10 @@ export async function parseLaptopFile(
       filename,
       sheetName: "",
       sha256,
+      datasetKey: null,
       observedAt,
+      priceMinIdr: PRICE_MIN_IDR,
+      priceMaxIdr: PRICE_MAX_IDR,
       c6Metric: "battery_wh",
       c6Unit: "Wh",
       c6Definition: WH_BATTERY_PROTOCOL,
@@ -963,6 +1206,12 @@ export async function parseLaptopFile(
     if (fileCheck.extension === ".xlsx") {
       const workbook = await loadExcelWorkbook(buffer);
       if (
+        workbook.getWorksheet(LAPTOP_UAS_FINAL_DATA_SHEET) &&
+        workbook.getWorksheet(LAPTOP_UAS_FINAL_SOURCE_SHEET)
+      ) {
+        return parseFinal32UasWorkbook(filename, workbook, sha256, observedAt);
+      }
+      if (
         workbook.getWorksheet(LAPTOP_UAS_CANDIDATE_SHEET) &&
         workbook.getWorksheet(LAPTOP_UAS_SOURCE_SHEET)
       ) {
@@ -984,7 +1233,10 @@ export async function parseLaptopFile(
       filename,
       sheetName: "",
       sha256,
+      datasetKey: null,
       observedAt,
+      priceMinIdr: PRICE_MIN_IDR,
+      priceMaxIdr: PRICE_MAX_IDR,
       c6Metric: "battery_wh",
       c6Unit: "Wh",
       c6Definition: WH_BATTERY_PROTOCOL,
@@ -1070,7 +1322,10 @@ export async function parseLaptopFile(
       filename,
       sheetName,
       sha256,
+      datasetKey: null,
       observedAt,
+      priceMinIdr: PRICE_MIN_IDR,
+      priceMaxIdr: c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR,
       c6Metric,
       c6Unit: c6Metric === "battery_wh" ? "Wh" : "jam",
       c6Definition:
@@ -1123,7 +1378,10 @@ export async function parseLaptopFile(
     filename,
     sheetName,
     sha256,
+    datasetKey: null,
     observedAt,
+    priceMinIdr: PRICE_MIN_IDR,
+    priceMaxIdr: c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR,
     c6Metric,
     candidates,
     excludedCandidates: [],

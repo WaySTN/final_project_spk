@@ -23,7 +23,7 @@ const WORKBOOK_SHEETS = [
   { num: "05", name: "Normalisasi SAW", desc: "Nilai ekstrem min/max & matriks R" },
   { num: "06", name: "Kontribusi & Ranking", desc: "Kontribusi berbobot wⱼ·rᵢⱼ & skor V" },
   { num: "07", name: "Sensitivitas Bobot 37", desc: "1 baseline + 36 variasi bobot (±5%, ±10%, ±20%)" },
-  { num: "08", name: "Sensitivitas", desc: "Perbandingan lintas skenario responden (17 vs 33)" },
+  { num: "08", name: "Sensitivitas", desc: "Perbandingan lintas skenario responden (konsisten vs semua eligible)" },
 ];
 
 export default async function AdminLaporanPage() {

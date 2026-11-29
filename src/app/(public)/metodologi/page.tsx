@@ -39,7 +39,17 @@ export default async function MetodologiPage() {
   const publication = await repo.getCurrentPublication();
   const payload = publication?.publicPayload ?? null;
   const c6Metric: C6MetricType = payload?.c6Metric ?? payload?.saw.c6Metric ?? "battery_wh";
-  const activeCriteria = getCriteriaForMetric(c6Metric);
+  const priceMinIdr = payload?.priceMinIdr ?? 9_000_000;
+  const priceMaxIdr =
+    payload?.priceMaxIdr ?? (c6Metric === "battery_hours" ? 11_000_000 : 15_000_000);
+  const priceRangeFull = `Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")}`;
+  const activeCriteria = getCriteriaForMetric(c6Metric, { priceMinIdr, priceMaxIdr });
+  const totalResp = payload?.researchSummary.totalResponses ?? 26;
+  const consistentResp = payload?.researchSummary.consistentResponses ?? 8;
+  const inconsistentResp = payload?.researchSummary.inconsistentResponses ?? 18;
+  const altCount = payload?.researchSummary.alternativeCount ?? 32;
+  const excludedCount = payload?.researchSummary.excludedCandidateCount ?? 10;
+  const candidateTotal = payload?.researchSummary.candidateCount ?? altCount + excludedCount;
   const evaluation = payload
     ? buildDecisionEvaluation({
         items: payload.saw.items,
@@ -109,9 +119,9 @@ export default async function MetodologiPage() {
                 Dasar Pemilihan Enam Kriteria (C1–C6)
               </h2>
               <p className="text-sm text-[#475569]">
-                Ditetapkan dari kajian literatur terdahulu (Ardhana & Indriyanti, 2025;
-                Mukharir & Wardoyo, 2021; Ardiansyah dkk., 2025) pada rentang anggaran tetap
-                Rp9.000.000–Rp11.000.000.
+                Ditetapkan dari kajian literatur terdahulu (Ardhana &amp; Indriyanti, 2025;
+                Mukharir &amp; Wardoyo, 2021; Ardiansyah dkk., 2025) pada rentang anggaran
+                penelitian {priceRangeFull}.
               </p>
             </div>
 
@@ -187,9 +197,9 @@ export default async function MetodologiPage() {
                 <p>
                   <strong className="text-[#1e293b]">Status data kuesioner (Konsultasi Dosen):</strong>{" "}
                   Berdasarkan hasil konsultasi kelompok dengan dosen pengampu mata kuliah SPK,
-                  data 33 respons kuesioner mahasiswa yang telah terkumpul (17 konsisten CR ≤
-                  0,10 dan 16 tidak konsisten) diizinkan digunakan langsung tanpa wawancara
-                  tambahan.
+                  data {totalResp} respons kuesioner mahasiswa yang telah terkumpul ({consistentResp}{" "}
+                  konsisten CR ≤ 0,10 dan {inconsistentResp} tidak konsisten) digunakan langsung
+                  untuk pembobotan tanpa wawancara tambahan.
                 </p>
                 <p>
                   <strong className="text-[#1e293b]">Dasar 15 pertanyaan:</strong> Segitiga
@@ -357,7 +367,7 @@ export default async function MetodologiPage() {
                           <th className="px-3 py-2.5 text-right">Bobot Utama</th>
                           <th className="px-3 py-2.5 text-right">% Utama</th>
                           {payload.sensitivity.allEligibleWeightsByCode && (
-                            <th className="px-3 py-2.5 text-right">% 33 Resp</th>
+                            <th className="px-3 py-2.5 text-right">% {totalResp} Resp</th>
                           )}
                         </tr>
                       </thead>
@@ -399,6 +409,8 @@ export default async function MetodologiPage() {
                     <CriteriaWeightsChart
                       weightsByCode={payload.ahp.weightsByCode}
                       comparisonWeightsByCode={payload.sensitivity.allEligibleWeightsByCode}
+                      primaryLabel={`${consistentResp} Konsisten (Utama)`}
+                      comparisonLabel={`${totalResp} Eligible (Pembanding)`}
                     />
                   </div>
                 </div>
@@ -550,7 +562,8 @@ export default async function MetodologiPage() {
                 ) && (
                   <div className="space-y-2 pt-2">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#64748b]">
-                      Pembanding Sensitivitas Panel Responden (17 Konsisten vs 33 Eligible)
+                      Pembanding Sensitivitas Panel Responden ({consistentResp} Konsisten vs{" "}
+                      {totalResp} Eligible)
                     </p>
                     <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-lg border border-[#e2e8f0] bg-white">
                       <table className="w-full min-w-[660px] border-collapse text-xs">
@@ -560,8 +573,12 @@ export default async function MetodologiPage() {
                               Kode
                             </th>
                             <th className="px-3 py-2.5">Alternatif</th>
-                            <th className="px-3 py-2.5 text-right">Utama (17 Konsisten)</th>
-                            <th className="px-3 py-2.5 text-right">Pembanding (33 Resp)</th>
+                            <th className="px-3 py-2.5 text-right">
+                              Utama ({consistentResp} Konsisten)
+                            </th>
+                            <th className="px-3 py-2.5 text-right">
+                              Pembanding ({totalResp} Resp)
+                            </th>
                             {payload.sensitivity.rankComparison.some(
                               (r) => r.rankWithoutA6A7 !== null,
                             ) && (
@@ -661,31 +678,35 @@ export default async function MetodologiPage() {
             <div className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-5">
               <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm leading-relaxed text-[#475569]">
                 <li>
-                  Sampel responden menggunakan <em>non-probability sampling</em> sehingga
-                  mencerminkan preferensi panel mahasiswa yang berpartisipasi, bukan estimasi
-                  populasi seluruh mahasiswa.
+                  Sampel responden ({totalResp} respons, {consistentResp} lolos CR ≤ 0,10)
+                  menggunakan <em>non-probability sampling</em> sehingga mencerminkan preferensi
+                  panel mahasiswa yang berpartisipasi, bukan estimasi populasi seluruh mahasiswa
+                  Indonesia.
                 </li>
                 <li>
-                  Sepuluh respons tambahan memiliki CR mendekati nol dan sebagian cap waktu
-                  tidak berurutan; konsistensi matematis tidak membuktikan keaslian/independensi
-                  respons sehingga konfirmasi manual peneliti tetap diperlukan.
+                  Instrumen kuesioner awal membahas preferensi pada konteks Rp9–11 juta; perluasan
+                  rentang alternatif ke {priceRangeFull} mempertahankan vektor bobot AHP yang sama
+                  sebagai preferensi panel eksploratif (preferensi dapat berbeda pada segmen harga
+                  lebih tinggi).
                 </li>
                 <li>
-                  Pada versi penelitian UAS (33 alternatif lintas 8 merek: Lenovo, ASUS, Acer,
-                  HP, MSI, Axioo, TECNO, dan Infinix), kriteria C6 menggunakan kapasitas energi
-                  baterai (Wh) sebagai proksi daya tahan baterai — bukan durasi pemakaian aktual
-                  karena efisiensi prosesor, layar, dan beban kerja berbeda antar laptop.
+                  Pada versi penelitian UAS ({altCount} alternatif lintas 8 merek: Lenovo, ASUS,
+                  Acer, HP, MSI, Axioo, TECNO, dan Infinix), kriteria C6 menggunakan kapasitas energi
+                  baterai (Wh) sebagai indikator pendekatan (proksi) daya tahan baterai — bukan jam
+                  pemakaian aktual karena efisiensi prosesor, layar, dan beban kerja berbeda antar
+                  laptop.
                 </li>
                 <li>
-                  Sembilan kandidat yang tidak memenuhi kelengkapan spesifikasi, mengalami
-                  konflik data sumber, berada di luar rentang harga, atau berupa arsip lama
-                  (A9, A19, A24, A25, A26, A31, A32, A35, A36) dikeluarkan dari pemeringkatan
-                  utama dan disimpan semata sebagai arsip audit.
+                  Sebanyak {excludedCount} kandidat dari {candidateTotal} kandidat awal yang tidak
+                  memenuhi kelengkapan bukti, kekuatan identitas SKU, atau cakupan seleksi dikeluarkan
+                  dari pemeringkatan utama dan disimpan terpisah sebagai arsip audit.
                 </li>
                 <li>
-                  Harga dan ketersediaan merupakan snapshot audit bertanggal (bukan real-time),
-                  dan ketersediaan stok aktual belum dikonfirmasi melalui transaksi checkout
-                  langsung ke penjual.
+                  Harga, skor benchmark PassMark terindeks, dan spesifikasi merupakan snapshot
+                  penelitian bertanggal (sebagian arsip/indeks terdahulu yang belum diverifikasi
+                  ulang seluruhnya), bukan harga real-time maupun jaminan stok checkout penjual.
+                  Faktor di luar 6 kriteria (GPU diskrit, kualitas layar, OS, garansi) tidak masuk
+                  perhitungan SAW.
                 </li>
               </ul>
             </div>

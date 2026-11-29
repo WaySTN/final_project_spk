@@ -496,20 +496,20 @@ export function AlternatifWorkbench({
       {/* Import Workbook / JSON Card */}
       <Card>
         <CardHeader>
-          <CardTitle>Impor Dataset Alternatif Laptop (JSON 33 Alternatif / Workbook XLSX / CSV)</CardTitle>
+          <CardTitle>Impor Dataset Alternatif Laptop (JSON / Workbook XLSX 16-Sheet / CSV)</CardTitle>
           <CardDescription>
             Mendukung{" "}
             <code className="rounded bg-[#f1f5f9] px-1 py-0.5 font-mono text-[11px] text-[#1e293b]">
-              LaptopMatch_Dataset_33_Regression.json
+              LaptopMatch_Dataset_32_9-15Juta_Regression.json
             </code>{" "}
             (hanya bagian <code className="font-mono text-[11px]">alternatives</code> &amp; arsip{" "}
-            <code className="font-mono text-[11px]">excluded_candidates</code>), workbook 12-sheet{" "}
+            <code className="font-mono text-[11px]">excluded_candidates</code>), workbook 16-sheet{" "}
             <code className="rounded bg-[#f1f5f9] px-1 py-0.5 font-mono text-[11px] text-[#1e293b]">
-              Kandidat / Sumber
+              Data_Alternatif / Lampiran_Sumber
             </code>
-            , maupun workbook historis{" "}
+            , maupun workbook arsip{" "}
             <code className="rounded bg-[#f1f5f9] px-1 py-0.5 font-mono text-[11px] text-[#1e293b]">
-              Data Audit
+              Kandidat / Data Audit
             </code>
             . Impor bersifat idempotent (deteksi duplikat SHA-256) tanpa menimpa histori lama.
           </CardDescription>
@@ -543,7 +543,7 @@ export function AlternatifWorkbench({
                   id="import-label"
                   value={importLabel}
                   onChange={(e) => setImportLabel(e.target.value)}
-                  placeholder="Mis. Dataset UAS 33 Alternatif"
+                  placeholder="Mis. Dataset UAS 32 Alternatif (Rp9–15 Jt)"
                 />
               </div>
             </div>
@@ -721,7 +721,7 @@ export function AlternatifWorkbench({
                   aria-label="Cari alternatif pada dataset aktif"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari kode (A33, A29), merek, model, prosesor, atau penjual..."
+                  placeholder="Cari kode (A30, A29), merek, model, prosesor, atau penjual..."
                   className="pl-9"
                 />
               </div>
@@ -745,7 +745,7 @@ export function AlternatifWorkbench({
           {datasets.length === 0 ? (
             <EmptyState
               title="Belum ada dataset alternatif laptop"
-              description="Impor LaptopMatch_Dataset_33_Regression.json atau workbook SPK pada formulir di atas untuk mengisi 33 alternatif lintas 8 merek beserta 4 tautan sumbernya."
+              description="Impor LaptopMatch_Dataset_32_9-15Juta_Regression.json atau workbook SPK pada formulir di atas untuk mengisi 32 alternatif lintas 8 merek beserta 4 tautan sumbernya."
             />
           ) : loading ? (
             <p className="py-8 text-center text-sm text-[#64748b]">Memuat dataset...</p>

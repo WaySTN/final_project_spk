@@ -149,6 +149,8 @@ export interface SawCriterionExtrema {
 }
 
 export type SawScenarioKey =
+  | "primary_32_consistent"
+  | "sensitivity_32_all"
   | "primary_33_consistent"
   | "sensitivity_33_all"
   | "primary_7_consistent"

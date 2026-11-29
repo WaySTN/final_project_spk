@@ -3,6 +3,7 @@ import {
   CRITERIA_COUNT,
   CRITERION_CODES,
   DEFAULT_SENSITIVITY_DELTAS,
+  LEGACY_PRICE_MAX_IDR,
   SAW_TIE_TOLERANCE,
   SAW_WEIGHT_SUM_TOLERANCE,
   getCriteriaForMetric,
@@ -476,12 +477,26 @@ export function buildDecisionEvaluation(params: {
   }
 
   if (sensitivitySummary && sensitivitySummary.totalPerturbed > 0) {
+    let shiftDetail = "";
+    if (sensitivitySummary.changedCount > 0) {
+      shiftDetail = ` dan berganti ke ${sensitivitySummary.challengerCodes.join(", ")} pada ${sensitivitySummary.changedCount} skenario.`;
+    } else if (weightSensitivity) {
+      const rank2Codes = Array.from(
+        new Set(
+          weightSensitivity.scenarios
+            .filter((s) => s.criterion !== null && s.results[1])
+            .map((s) => s.results[1]!.code),
+        ),
+      );
+      shiftDetail =
+        rank2Codes.length > 1
+          ? ` tanpa perubahan peringkat pertama (stabil pada skenario yang diuji; peringkat ke-2 bergeser di antara ${rank2Codes.join(", ")}).`
+          : " tanpa perubahan peringkat pertama pada skenario yang diuji.";
+    } else {
+      shiftDetail = " tanpa perubahan peringkat pertama pada skenario yang diuji.";
+    }
     insights.push(
-      `Pada uji sensitivitas ${sensitivitySummary.totalPerturbed} skenario perubahan satu bobot (±5%, ±10%, ±20%), ${first.code} bertahan di peringkat 1 pada ${sensitivitySummary.baselineWins} skenario (${sensitivitySummary.stabilityPct.toFixed(2)}%)${
-        sensitivitySummary.changedCount > 0
-          ? ` dan berganti ke ${sensitivitySummary.challengerCodes.join(", ")} pada ${sensitivitySummary.changedCount} skenario.`
-          : " tanpa perubahan peringkat pertama."
-      }`,
+      `Pada uji sensitivitas ${sensitivitySummary.totalPerturbed} skenario perubahan satu bobot (±5%, ±10%, ±20%), ${first.code} bertahan di peringkat 1 pada ${sensitivitySummary.baselineWins} skenario (${sensitivitySummary.stabilityPct.toFixed(2)}%)${shiftDetail}`,
     );
   }
 
@@ -525,6 +540,7 @@ export function runStandardSensitivitySuite(
     scenario: "primary_7_consistent",
     c6Metric: "battery_hours",
     ahpMode: "consistent_only",
+    priceMaxIdr: LEGACY_PRICE_MAX_IDR,
   });
 
   const sawAllEligible = runSaw({
@@ -533,6 +549,7 @@ export function runStandardSensitivitySuite(
     scenario: "sensitivity_7_all",
     c6Metric: "battery_hours",
     ahpMode: "all_eligible",
+    priceMaxIdr: LEGACY_PRICE_MAX_IDR,
   });
 
   const subsetWithoutA6A7 = alternatives.filter(
@@ -547,6 +564,7 @@ export function runStandardSensitivitySuite(
           scenario: "sensitivity_5_no_a6_a7",
           c6Metric: "battery_hours",
           ahpMode: "consistent_only",
+          priceMaxIdr: LEGACY_PRICE_MAX_IDR,
         })
       : null;
 

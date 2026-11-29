@@ -17,6 +17,10 @@ export default async function RekomendasiPage() {
   const payload = publication?.publicPayload ?? null;
 
   const c6Metric = payload?.c6Metric ?? payload?.saw.c6Metric ?? "battery_wh";
+  const priceMinIdr = payload?.priceMinIdr ?? 9_000_000;
+  const priceMaxIdr =
+    payload?.priceMaxIdr ?? (c6Metric === "battery_hours" ? 11_000_000 : 15_000_000);
+  const priceRangeFull = `Rp${priceMinIdr.toLocaleString("id-ID")}–Rp${priceMaxIdr.toLocaleString("id-ID")}`;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 lg:py-12 space-y-6">
@@ -31,7 +35,7 @@ export default async function RekomendasiPage() {
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[#475569]">
             Diurutkan berdasarkan nilai preferensi SAW presisi penuh menggunakan bobot
-            kriteria panel mahasiswa (AHP) pada rentang Rp9.000.000–Rp11.000.000
+            kriteria panel mahasiswa (AHP) pada rentang {priceRangeFull}
             {payload
               ? ` (${payload.saw.items.length} alternatif lintas ${payload.researchSummary.brandCount ?? new Set(payload.saw.items.map((i) => i.brand)).size} merek).`
               : "."}
@@ -55,8 +59,15 @@ export default async function RekomendasiPage() {
         <>
           <PublicationBanner payload={payload} />
 
-          {payload.saw.topMargin !== null && payload.saw.topMargin < 0.01 && (
-            <AlertBanner tone="neutral" title="Catatan Sensitivitas Peringkat Teratas">
+          {payload.saw.topMargin !== null && (
+            <AlertBanner
+              tone="neutral"
+              title={
+                payload.saw.topMargin < 0.01
+                  ? "Catatan Sensitivitas Peringkat Teratas"
+                  : "Ringkasan Selisih Peringkat #1 vs #2 & Stabilitas"
+              }
+            >
               Peringkat #1 (<strong>{payload.saw.items[0]?.code}</strong> —{" "}
               {payload.saw.items[0]?.brand}) dan #2 (
               <strong>{payload.saw.items[1]?.code}</strong> —{" "}
@@ -91,6 +102,8 @@ export default async function RekomendasiPage() {
           <RecommendationExplorer
             items={payload.saw.items}
             c6Metric={c6Metric}
+            priceMinIdr={priceMinIdr}
+            priceMaxIdr={priceMaxIdr}
             weightSensitivity={payload.weightSensitivity ?? null}
           />
         </>

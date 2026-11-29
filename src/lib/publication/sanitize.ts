@@ -1,5 +1,8 @@
 import {
   AHP_CR_THRESHOLD,
+  LEGACY_PRICE_MAX_IDR,
+  PRICE_MAX_IDR,
+  PRICE_MIN_IDR,
   RESEARCH_TARGET_CONSISTENT_COUNT,
   getC6UnitForMetric,
   runWeightSensitivitySuite,
@@ -27,10 +30,14 @@ export interface PublicationGateResult {
 
 export function getScenarioLabel(scenario: SawScenarioKey): string {
   switch (scenario) {
+    case "primary_32_consistent":
+      return "Skenario Utama UAS — 32 Alternatif (Rp9–15 Juta) & Responden Konsisten (CR ≤ 0,10)";
+    case "sensitivity_32_all":
+      return "Sensitivitas — 32 Alternatif (Rp9–15 Juta) & Seluruh Responden Eligible";
     case "primary_33_consistent":
-      return "Skenario Utama UAS — 33 Alternatif Lintas 8 Merek & Responden Konsisten (CR ≤ 0,10)";
+      return "Skenario Arsip UAS — 33 Alternatif (Rp9–11 Juta) & Responden Konsisten (CR ≤ 0,10)";
     case "sensitivity_33_all":
-      return "Sensitivitas — 33 Alternatif & Seluruh Responden Eligible (33 Respons)";
+      return "Sensitivitas Arsip — 33 Alternatif (Rp9–11 Juta) & Seluruh Responden Eligible";
     case "primary_7_consistent":
       return "Skenario Utama Historis — 7 Alternatif Lenovo & Responden Konsisten (CR ≤ 0,10)";
     case "sensitivity_7_all":
@@ -47,12 +54,20 @@ export function buildDefaultPublicationCaveats(params: {
   brandCount: number;
   observedAt: string;
   c6Metric: C6MetricType;
+  priceMinIdr?: number;
+  priceMaxIdr?: number;
 }): string {
   const formattedDate = formatDateJakarta(params.observedAt);
+  const minIdr = params.priceMinIdr ?? PRICE_MIN_IDR;
+  const maxIdr =
+    params.priceMaxIdr ??
+    (params.c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR);
+  const rangeLabel = `Rp${minIdr.toLocaleString("id-ID")}–Rp${maxIdr.toLocaleString("id-ID")}`;
+
   if (params.c6Metric === "battery_wh") {
-    return `Snapshot penelitian sementara (provisional) mencakup ${params.alternativeCount} konfigurasi laptop dari ${params.brandCount} merek pada rentang Rp9.000.000–Rp11.000.000 berdasarkan audit ${formattedDate}. Kriteria C6 menggunakan kapasitas energi baterai (Wh) sebagai indikator pendekatan daya tahan baterai dengan asumsi konsumsi daya setara, bukan durasi pemakaian aktual. Harga dan ketersediaan stok dapat berubah sewaktu-waktu dan belum diverifikasi melalui transaksi checkout langsung.`;
+    return `Snapshot penelitian sementara (provisional) mencakup ${params.alternativeCount} konfigurasi laptop dari ${params.brandCount} merek pada rentang ${rangeLabel} berdasarkan audit ${formattedDate}. Kriteria C6 menggunakan kapasitas energi baterai (Wh) sebagai indikator pendekatan daya tahan baterai dengan asumsi konsumsi daya setara, bukan durasi pemakaian aktual. Kuesioner bobot awal berlatar konteks Rp9–11 juta (panel eksploratif); sebagian sumber berasal dari bukti halaman/katalog/indeks terdahulu dan stok checkout belum diverifikasi seluruhnya.`;
   }
-  return `Snapshot penelitian historis sementara (provisional) mencakup ${params.alternativeCount} konfigurasi laptop pada rentang Rp9.000.000–Rp11.000.000 berdasarkan data audit ${formattedDate}. Independensi respons tambahan dan konfirmasi stok ritel langsung belum seluruhnya diverifikasi.`;
+  return `Snapshot penelitian historis sementara (provisional) mencakup ${params.alternativeCount} konfigurasi laptop pada rentang ${rangeLabel} berdasarkan data audit ${formattedDate}. Independensi respons tambahan dan konfirmasi stok ritel langsung belum seluruhnya diverifikasi.`;
 }
 
 export function buildPublicBannerText(
@@ -228,6 +243,7 @@ export function buildSanitizedPublicPayload(params: {
     }
     return {
       code: alt.code,
+      legacyResearchCode: alt.legacyResearchCode || undefined,
       brand: alt.brand,
       model: alt.model,
       sku: alt.sku,
@@ -246,6 +262,7 @@ export function buildSanitizedPublicPayload(params: {
       evidenceNotes: alt.evidenceNotes,
       sourceDateRecorded: alt.sourceDateRecorded,
       sourceStatusRecorded: alt.sourceStatusRecorded,
+      sourceAuditNote: alt.sourceAuditNote || undefined,
       sources: alt.sources.map((s) => ({
         sourceType: s.sourceType,
         url: s.url,
@@ -310,13 +327,23 @@ export function buildSanitizedPublicPayload(params: {
 
   const sensitivityNotes: string[] = [
     "Analisis sensitivitas bobot mengubah satu bobot kriteria pada kisaran ±5%, ±10%, dan ±20% dengan penyesuaian proporsional lima bobot lain sehingga total bobot selalu tetap sama dengan 1.",
-    "Skenario seluruh respons (33 respons termasuk CR > 0,10) hanya digunakan sebagai pembanding metodologis, bukan pengganti uji konsistensi individual CR ≤ 0,10.",
+    `Skenario seluruh respons (${totalResponses} respons termasuk CR > 0,10) hanya digunakan sebagai pembanding metodologis, bukan pengganti uji konsistensi individual CR ≤ 0,10.`,
   ];
   if (sensitivityWithoutA6A7) {
     sensitivityNotes.push(
       "Nilai skor absolut antara skenario penuh dan skenario himpunan alternatif tereduksi tidak boleh dibandingkan langsung karena basis normalisasi min/max dihitung ulang.",
     );
   }
+
+  const priceMinIdr =
+    dataset?.priceMinIdr ?? sawRun.inputSnapshot.priceMinIdr ?? PRICE_MIN_IDR;
+  const priceMaxIdr =
+    dataset?.priceMaxIdr ??
+    sawRun.inputSnapshot.priceMaxIdr ??
+    (c6Metric === "battery_hours" ? LEGACY_PRICE_MAX_IDR : PRICE_MAX_IDR);
+  const prices = items.map((i) => i.priceIdr);
+  const observedPriceMin = prices.length > 0 ? Math.min(...prices) : undefined;
+  const observedPriceMax = prices.length > 0 ? Math.max(...prices) : undefined;
 
   return {
     schemaVersion: "2.0",
@@ -327,6 +354,10 @@ export function buildSanitizedPublicPayload(params: {
     caveats,
     scenario: sawRun.scenario,
     scenarioLabel: getScenarioLabel(sawRun.scenario),
+    datasetVersion: dataset?.version ?? sawRun.inputSnapshot.datasetVersion,
+    datasetKey: dataset?.datasetKey ?? sawRun.inputSnapshot.datasetKey ?? null,
+    priceMinIdr,
+    priceMaxIdr,
     c6Metric,
     c6Unit,
     researchSummary: {
@@ -339,6 +370,8 @@ export function buildSanitizedPublicPayload(params: {
       brands,
       candidateCount,
       excludedCandidateCount,
+      observedPriceMin,
+      observedPriceMax,
       useCaseBreakdown,
     },
     ahp: {

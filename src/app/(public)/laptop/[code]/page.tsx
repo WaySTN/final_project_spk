@@ -88,7 +88,10 @@ export default async function LaptopDetailPage({
   }
 
   const c6Metric: C6MetricType = payload.c6Metric ?? payload.saw.c6Metric ?? "battery_wh";
-  const activeCriteria = getCriteriaForMetric(c6Metric);
+  const activeCriteria = getCriteriaForMetric(c6Metric, {
+    priceMinIdr: payload.priceMinIdr,
+    priceMaxIdr: payload.priceMaxIdr,
+  });
   const stockBadge = formatStockStatusLabel(item.stockStatus);
   const evBadge = formatEvidenceStatusLabel(item.evidenceStatus);
 
@@ -143,6 +146,12 @@ export default async function LaptopDetailPage({
             <div className="flex flex-wrap gap-2 pt-1">
               <Badge tone={stockBadge.tone}>{stockBadge.label}</Badge>
               <Badge tone={evBadge.tone}>{evBadge.label}</Badge>
+              {item.legacyResearchCode && (
+                <Badge tone="neutral">Kode arsip riset: {item.legacyResearchCode}</Badge>
+              )}
+              {item.sourceDateRecorded && (
+                <Badge tone="neutral">Bukti: {item.sourceDateRecorded}</Badge>
+              )}
             </div>
           </div>
 
