@@ -6,7 +6,7 @@
 **Dataset Aktif:** `spk13-2026-11-28-9-15jt-32` (Audit 28 November 2026)  
 **Status Lingkungan Lokal:** **SELESAI & TERVERIFIKASI PENUH**  
 **Status Supabase Produksi:** **SELESAI & TERVERIFIKASI** (migrasi `202611290001`, backup 9 tabel pra-impor, impor idempotent v3 `response_batches=2 / survey_responses=59 / alternative_datasets=3 [v1+v2+v3] / alternatives=72 / publications=3 [v3 provisional aktif 37 skenario]`, serta verifikasi RLS `anon` ditolak `42501`)  
-**Status Deployment Vercel:** **SIAP PUSH & VERIFIKASI LIVE**
+**Status Deployment Vercel:** **LIVE & TERVERIFIKASI** (`https://finalprojectspk.vercel.app/` — seluruh halaman publik & API terkonfirmasi menayangkan v3 `A30` / Rp9–15 juta serta proteksi admin `401`/`307`)
 
 ---
 
@@ -78,7 +78,7 @@ Seluruh berkas sumber pada `research/private/Paket_Revisi_LaptopMatch_UAS_32_9-1
 ## 5. Status Rollout Produksi, Backup & Rollback
 
 - **Tahap 1–3 (Backup, Migrasi `202611290001`, Impor Idempotent v3 & Verifikasi RLS Supabase Produksi):** **SELESAI & LULUS** pada 29 November 2026 (`response_batches=2`, `survey_responses=59`, `alternative_datasets=3 [v1+v2+v3]`, `alternatives=72`, `publications=3 [v3 provisional aktif]`, kunci `anon` ditolak `42501` pada seluruh tabel sensitif).
-- **Tahap 4 (Commit, Push GitHub & Verifikasi Live Vercel):** Diproses menuju `https://finalprojectspk.vercel.app/`.
+- **Tahap 4 (Commit, Push GitHub & Verifikasi Live Vercel):** **SELESAI & LULUS** pada 29 November 2026 (`commit 1007a94` live di `https://finalprojectspk.vercel.app/`: seluruh rute publik `200 OK`, `/api/public/recommendation` bebas PII, `/api/admin/*` `401`, `/admin` `307 → /admin/login`).
 - **Tahap 5 (Prosedur Rollback Jika Diperlukan):**
   1. **Rollback publikasi cepat:** aktifkan kembali publikasi v2 (`6a40d1e5-2fc8-4d57-94da-94d3106bc85f`) atau v1 melalui SQL/Riwayat.
   2. **Rollback kode Vercel:** *Instant Rollback* ke commit `b38244c` di dashboard Vercel.
